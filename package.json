@@ -1,7 +1,6 @@
 {
-  "name": "dsh-daily-tasks",
-  "version": "0.5.1",
-  "private": true,
+  "name": "@wulanzheng-maker/dsh-daily-tasks",
+  "version": "0.5.2",
   "type": "module",
   "description": "日常任务：把周目标、月目标拆成每天能完成的小任务。",
   "license": "MIT",
@@ -35,5 +34,7 @@
       "platform": "web",
       "immediately": true
     }
-  }
+  },
+  "repository": { "type": "git", "url": "https://github.com/wulanzheng-maker/dsh-daily-tasks.git" },
+  "keywords": ["dsh-plugin", "deepseek-harness"]
 }
