@@ -163,7 +163,8 @@ test('the calendar sits at the bottom of the side and metrics cover the whole mo
   // included), overdue by the same status rule as the rows, perfect days only
   // when the day has tasks and every one is done.
   const version = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version
-  assert.equal(version, '0.5.1')
+  const hostSource = await readFile(new URL('../index.js', import.meta.url), 'utf8')
+  assert.equal(version, hostSource.match(/const VERSION = '([^']+)'/)[1])
 })
 
 // The calendar math is defined inside the browser factory, so evaluate the
