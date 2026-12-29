@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Daily tasks",
+    "description": "A local-first daily checklist that puts daily tasks, weekly goals, and monthly goals in one place. Daily tasks can carry a start–end time range and a recurrence (weekdays or every day, plus long-running weekday/daily variants); editing opens both below the row. Occurrences appear on their scheduled dates regardless of whether the previous one was completed. This-week recurrence lasts only for the week it was set and is cleared every Sunday at 20:00; long-running recurrence does not expire. Open tasks are yellow, overdue red, and completed green. Break a weekly or monthly goal into dated steps; the last completed step completes the goal. Set weekday/weekend available hours on the right to see remaining capacity against the day’s scheduled time; the task calendar shows each day’s done/total tasks and the month’s completion rate, overdue count, and all-done days. Changes are saved locally and survive restarts; uninstalling keeps the data. People and agents share the same actions: view, create, edit titles and time ranges, set/change/clear recurrence, complete or reopen, and delete."
+  }
+}
