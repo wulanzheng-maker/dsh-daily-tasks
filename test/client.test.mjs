@@ -26,7 +26,7 @@ test('the browser module registers its two slots and matching dictionaries', asy
   const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
   await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)
   assert.ok(loaded)
-  assert.equal(loaded.id, 'dsh-daily-tasks')
+  assert.equal(loaded.id, '@wulanzheng-maker/dsh-daily-tasks')
 
   const plugin = loaded.factory((name) => {
     assert.equal(name, 'react')

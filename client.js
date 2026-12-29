@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-daily-tasks',
+  id: '@wulanzheng-maker/dsh-daily-tasks',
 
   factory(require) {
     const React = require('react')
