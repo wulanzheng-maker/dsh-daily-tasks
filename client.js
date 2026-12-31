@@ -55,6 +55,9 @@ window.__ModuleLoader__.load({
       'action.edit': '编辑',
       'action.delete': '删除',
       'action.confirmDelete': '确认删除',
+      'action.drop': '放弃',
+      'action.reschedule': '改期',
+      'action.restore': '恢复',
       'action.cancel': '取消',
       'action.save': '保存',
       'action.add': '添加',
@@ -84,6 +87,7 @@ window.__ModuleLoader__.load({
       'error.recurrenceClosed': '本周的循环时段已结束，请周一重新设置；也可以改用长期循环。',
       'error.recurrenceOutsideWeek': '本周循环只能设在本周的任务上；想从以后的日期开始重复，请选长期循环。',
       'error.recurrencePast': '长期循环不能设在过去日期的任务上；补记的旧任务可以选不循环或本周循环。',
+      'error.blocked': '前一步还没完成，请先完成上一步。',
       'a11y.markDone': '标为完成：{title}',
       'a11y.reopen': '重新打开：{title}',
       'a11y.editTask': '编辑任务：{title}',
@@ -130,10 +134,28 @@ window.__ModuleLoader__.load({
       'add.aria.subtaskDate': '子任务日期',
       'section.todo': '待办',
       'section.done': '已完成',
+      'section.skipped': '已跳过',
+      'section.overdue': '逾期待处理',
       'section.count': '{n} 项',
       'status.open': '未完成',
       'status.overdue': '已逾期',
       'status.done': '已完成',
+      'status.skipped': '已跳过',
+      'status.missed': '漏做',
+      'status.blocked': '等待上一步',
+      'overdue.hint': '这些任务已经过期，还没有完成。可以顺延到今天、改期或放弃。',
+      'overdue.today': '顺延到今天',
+      'overdue.tomorrow': '顺延到明天',
+      'overdue.shiftChain': '顺延整条链',
+      'overdue.reschedule': '改期',
+      'overdue.confirm': '确定',
+      'overdue.cancel': '取消',
+      'overdue.drop': '放弃',
+      'overdue.original': '原定 {date}',
+      'overdue.deferred': '已顺延 {n} 次',
+      'task.blockedHint': '完成或跳过上一步后解锁这条任务。',
+      'task.skippedNote': '已跳过，不计入目标进度。',
+      'task.deleteConfirmDrop': '放弃这条任务？',
       'editor.title': '标题',
       'editor.time': '时间段（可选）',
       'editor.start': '开始时间',
@@ -188,6 +210,18 @@ window.__ModuleLoader__.load({
       'goal.emptyDesc': '写一个目标，然后把它拆成每天的小任务。',
       'goal.addChildDate': '拆到',
       'goal.addChild': '拆解',
+      'goal.sequential': '按顺序执行',
+      'goal.sequentialHint': '按顺序执行：完成或跳过上一步后，下一步才会解锁。',
+      'goal.step': '第 {n} 步',
+      'goal.chainOverdue': '第 {n} 步「{title}」已逾期',
+      'goal.chainShiftOne': '只顺延这步',
+      'goal.skipStep': '跳过这步',
+      'goal.dropGoal': '放弃目标',
+      'goal.dropConfirm': '放弃这个目标及其未完成子任务？循环会一并停止。',
+      'goal.skippedNote': '目标已放弃，不再计入统计。',
+      'a11y.dropTask': '放弃任务：{title}',
+      'a11y.restoreTask': '恢复任务：{title}',
+      'a11y.sequential': '切换顺序执行：{title}',
       'side.week': '本周目标',
       'side.month': '本月目标',
       'side.emptyWeek': '暂无周目标',
@@ -279,6 +313,9 @@ window.__ModuleLoader__.load({
       'action.edit': 'Edit',
       'action.delete': 'Delete',
       'action.confirmDelete': 'Delete',
+      'action.drop': 'Drop',
+      'action.reschedule': 'Reschedule',
+      'action.restore': 'Restore',
       'action.cancel': 'Cancel',
       'action.save': 'Save',
       'action.add': 'Add',
@@ -308,6 +345,7 @@ window.__ModuleLoader__.load({
       'error.recurrenceClosed': 'This week’s recurrence window has ended. Set it again on Monday, or switch to a long-term repeat.',
       'error.recurrenceOutsideWeek': 'This week’s repeat can only be set on tasks in the current week. To start repeating from a later date, choose a long-term repeat.',
       'error.recurrencePast': 'A long-term repeat cannot start on a past task. Pick no repeat or a this-week repeat for a backfilled task.',
+      'error.blocked': 'Finish the previous step first.',
       'a11y.markDone': 'Mark done: {title}',
       'a11y.reopen': 'Reopen: {title}',
       'a11y.editTask': 'Edit task: {title}',
@@ -354,10 +392,28 @@ window.__ModuleLoader__.load({
       'add.aria.subtaskDate': 'Subtask date',
       'section.todo': 'To do',
       'section.done': 'Done',
+      'section.skipped': 'Skipped',
+      'section.overdue': 'Overdue',
       'section.count': '{n}',
       'status.open': 'Open',
       'status.overdue': 'Overdue',
       'status.done': 'Done',
+      'status.skipped': 'Skipped',
+      'status.missed': 'Missed',
+      'status.blocked': 'Waiting for previous step',
+      'overdue.hint': 'These tasks are overdue. Move them to today, reschedule, or drop them.',
+      'overdue.today': 'Move to today',
+      'overdue.tomorrow': 'Move to tomorrow',
+      'overdue.shiftChain': 'Shift whole chain',
+      'overdue.reschedule': 'Pick a date',
+      'overdue.confirm': 'Apply',
+      'overdue.cancel': 'Cancel',
+      'overdue.drop': 'Drop',
+      'overdue.original': 'Originally {date}',
+      'overdue.deferred': 'Moved {n}×',
+      'task.blockedHint': 'Finish or skip the previous step to unlock this task.',
+      'task.skippedNote': 'Skipped; excluded from goal progress.',
+      'task.deleteConfirmDrop': 'Drop this task?',
       'editor.title': 'Title',
       'editor.time': 'Time range (optional)',
       'editor.start': 'Start',
@@ -412,6 +468,18 @@ window.__ModuleLoader__.load({
       'goal.emptyDesc': 'Write a goal, then break it into small daily steps.',
       'goal.addChildDate': 'For',
       'goal.addChild': 'Add step',
+      'goal.sequential': 'Run in order',
+      'goal.sequentialHint': 'Run in order: a step unlocks after the previous one is done or skipped.',
+      'goal.step': 'Step {n}',
+      'goal.chainOverdue': 'Step {n} “{title}” is overdue',
+      'goal.chainShiftOne': 'Shift this step',
+      'goal.skipStep': 'Skip this step',
+      'goal.dropGoal': 'Drop goal',
+      'goal.dropConfirm': 'Drop this goal and its unfinished steps? Recurrence will stop too.',
+      'goal.skippedNote': 'Goal dropped; excluded from stats.',
+      'a11y.dropTask': 'Drop task: {title}',
+      'a11y.restoreTask': 'Restore task: {title}',
+      'a11y.sequential': 'Toggle run in order: {title}',
       'side.week': 'This week’s goals',
       'side.month': 'This month’s goals',
       'side.emptyWeek': 'No weekly goals yet',
@@ -602,6 +670,42 @@ window.__ModuleLoader__.load({
       return Number(a.done) - Number(b.done) || sortByCreated(a, b)
     }
 
+    function chainCompare(a, b) {
+      return (a.order ?? 0) - (b.order ?? 0) ||
+        String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')) ||
+        String(a.id).localeCompare(String(b.id))
+    }
+
+    /**
+     * Steps of a sequential goal unlock one at a time: after the first
+     * unfinished step, every later unfinished step waits for its predecessor.
+     */
+    function blockedTaskIds(tasks) {
+      const blocked = new Set()
+      const childrenByParent = new Map()
+      const byId = new Map(tasks.map((task) => [task.id, task]))
+      for (const task of tasks) {
+        if (task.kind !== 'daily' || task.parentId === null || task.parentId === undefined) continue
+        if (!childrenByParent.has(task.parentId)) childrenByParent.set(task.parentId, [])
+        childrenByParent.get(task.parentId).push(task)
+      }
+      for (const [parentId, children] of childrenByParent) {
+        const parent = byId.get(parentId)
+        if (parent === undefined || parent.sequential !== true || parent.skipped) continue
+        const ordered = children.slice().sort(chainCompare)
+        let locked = false
+        for (const child of ordered) {
+          if (child.skipped) continue
+          if (locked) {
+            if (!child.done) blocked.add(child.id)
+            continue
+          }
+          if (!child.done) locked = true
+        }
+      }
+      return blocked
+    }
+
     function timeToMinutes(value) {
       if (typeof value !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) return null
       const [hours, minutes] = value.split(':').map(Number)
@@ -616,8 +720,10 @@ window.__ModuleLoader__.load({
      * A daily task is overdue only when its end moment has actually passed.
      * A task without a time range stays open through its whole date.
      */
-    function dailyStatus(task, todayKey, nowMinutes) {
+    function dailyStatus(task, todayKey, nowMinutes, blockedIds) {
       if (task.done) return 'done'
+      if (task.skipped) return task.skipKind === 'missed' ? 'missed' : 'skipped'
+      if (blockedIds !== undefined && blockedIds !== null && blockedIds.has(task.id)) return 'blocked'
       if (task.date < todayKey) return 'overdue'
       if (task.date === todayKey && task.endTime) {
         const end = timeToMinutes(task.endTime)
@@ -626,22 +732,23 @@ window.__ModuleLoader__.load({
       return 'open'
     }
 
-    function goalStatus(goal, children, todayKey, nowMinutes) {
+    function goalStatus(goal, children, todayKey, nowMinutes, blockedIds) {
       if (goal.done) return 'done'
+      if (goal.skipped) return 'skipped'
       const deadline = goal.kind === 'weekly' ? addDaysKey(goal.weekStart, 6) : monthEndKey(goal.month)
       if (todayKey > deadline) return 'overdue'
-      if (children.some((child) => dailyStatus(child, todayKey, nowMinutes) === 'overdue')) return 'overdue'
+      if (children.some((child) => dailyStatus(child, todayKey, nowMinutes, blockedIds) === 'overdue')) return 'overdue'
       return 'open'
     }
 
     /** Roll a month up from direct daily tasks plus its weekly goals. */
     function goalProgressOf(goal, tasks) {
       if (goal.kind === 'daily') return { done: goal.done ? 1 : 0, total: 1 }
-      const directDaily = tasks.filter((item) => item.parentId === goal.id && item.kind === 'daily')
+      const directDaily = tasks.filter((item) => item.parentId === goal.id && item.kind === 'daily' && !item.skipped)
       let done = directDaily.filter((item) => item.done).length
       let total = directDaily.length
       if (goal.kind === 'weekly') return { done, total }
-      for (const week of tasks.filter((item) => item.parentId === goal.id && item.kind === 'weekly')) {
+      for (const week of tasks.filter((item) => item.parentId === goal.id && item.kind === 'weekly' && !item.skipped)) {
         const sub = goalProgressOf(week, tasks)
         if (sub.total === 0) {
           total += 1
@@ -656,10 +763,13 @@ window.__ModuleLoader__.load({
 
     function goalRollupStatus(goal, tasks, todayKey, nowMinutes) {
       if (goal.done) return 'done'
+      if (goal.skipped) return 'skipped'
       const deadline = goal.kind === 'weekly' ? addDaysKey(goal.weekStart, 6) : monthEndKey(goal.month)
       if (todayKey > deadline) return 'overdue'
+      const blockedIds = blockedTaskIds(tasks)
       const daily = tasks.filter((item) => item.parentId === goal.id && item.kind === 'daily')
-      if (daily.some((item) => dailyStatus(item, todayKey, nowMinutes) === 'overdue')) return 'overdue'
+      if (daily.some((item) =>
+        dailyStatus(item, todayKey, nowMinutes, blockedIds) === 'overdue')) return 'overdue'
       if (goal.kind === 'monthly') {
         const weeks = tasks.filter((item) => item.parentId === goal.id && item.kind === 'weekly')
         if (weeks.some((week) => goalRollupStatus(week, tasks, todayKey, nowMinutes) === 'overdue')) return 'overdue'
@@ -798,10 +908,12 @@ window.__ModuleLoader__.load({
      * as the task rows: past its deadline and still open.
      */
     function calendarMonthStats(monthKey, tasks, todayKey, nowMinutes) {
+      const blockedIds = blockedTaskIds(tasks)
       const inMonth = tasks.filter((task) =>
-        task.kind === 'daily' && typeof task.date === 'string' && task.date.startsWith(`${monthKey}-`))
+        task.kind === 'daily' && !task.skipped && typeof task.date === 'string' && task.date.startsWith(`${monthKey}-`))
       const done = inMonth.filter((task) => task.done).length
-      const overdue = inMonth.filter((task) => dailyStatus(task, todayKey, nowMinutes) === 'overdue').length
+      const overdue = inMonth.filter((task) =>
+        dailyStatus(task, todayKey, nowMinutes, blockedIds) === 'overdue').length
       const byDate = new Map()
       for (const task of inMonth) {
         if (!byDate.has(task.date)) byDate.set(task.date, [])
@@ -1294,6 +1406,51 @@ window.__ModuleLoader__.load({
   .dt-progress > span { transition: none; }
   .dt-task-actions { transition: none; }
 }
+.dt-task[data-status="skipped"], .dt-task[data-status="missed"],
+.dt-child[data-status="skipped"], .dt-child[data-status="missed"],
+.dt-goal-card[data-status="skipped"], .dt-subgoal[data-status="skipped"] {
+  --dt-status-color: var(--dsw-alias-label-secondary); }
+.dt-task[data-status="blocked"], .dt-child[data-status="blocked"] {
+  --dt-status-color: var(--dsw-alias-border-l2); }
+.dt-task[data-status="skipped"] .dt-task-title, .dt-task[data-status="missed"] .dt-task-title,
+.dt-child[data-status="skipped"] .dt-child-title, .dt-child[data-status="missed"] .dt-child-title {
+  color: var(--dsw-alias-label-secondary); text-decoration: line-through; }
+.dt-overdue { margin-bottom: 18px; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 6%, transparent); }
+.dt-overdue-head { margin: 0 0 4px; }
+.dt-section-dot[data-overdue="1"] { background: var(--dsw-alias-state-error-primary); }
+.dt-overdue-hint { margin: 0 0 8px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.dt-overdue-row { margin-bottom: 6px; }
+.dt-overdue-actions, .dt-overdue-picker, .dt-task-quick { display: flex; flex-wrap: wrap; align-items: center;
+  gap: 6px; padding: 8px 10px 10px 39px; border-top: 1px dashed var(--dsw-alias-border-l1); }
+.dt-quick-note { flex: 1 1 160px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.dt-chipbtn { appearance: none; display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px;
+  border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: transparent;
+  color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; line-height: 1.6;
+  cursor: pointer; white-space: nowrap; }
+.dt-chipbtn:hover { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); }
+.dt-chipbtn[data-on="1"] { color: var(--dsw-alias-brand-primary);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); }
+.dt-chipbtn:disabled { opacity: .5; cursor: not-allowed; }
+.dt-goal-headflags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.dt-goal-flag-note { margin: 4px 0 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; }
+.dt-chain-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 6px 10px; margin: 8px 0 2px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 7%, transparent); }
+.dt-chain-banner-text { flex: 1 1 180px; font-size: 12.5px; font-weight: 600; }
+.dt-chain-banner-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.dt-step-badge { flex: 0 0 auto; padding: 0 5px; border-radius: 5px; background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary); font-size: 10.5px; line-height: 1.6; white-space: nowrap; }
+.dt-child-flag { flex: 0 0 auto; color: var(--dt-status-color, var(--dsw-alias-label-secondary));
+  font-size: 10.5px; line-height: 1.6; white-space: nowrap; }
+.dt-mini-btn { appearance: none; padding: 1px 6px; border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary);
+  font: inherit; font-size: 10.5px; line-height: 1.6; cursor: pointer; white-space: nowrap; }
+.dt-mini-btn:hover { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); }
+.dt-mini-btn:disabled { opacity: .5; cursor: not-allowed; }
 `
 
     // ---------------------------------------------------------------- primitives
@@ -1488,7 +1645,119 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function DailyTaskRow({ task, parent, t, busy, todayKey, nowMinutes, recurrenceMode, onToggle, onUpdate, onDelete }) {
+    function OverdueSection({ tasks, parentById, t, lang, todayKey, busy, onReschedule, onSkip }) {
+      const [picking, setPicking] = useState(null)
+      const [pickDate, setPickDate] = useState(todayKey)
+      if (tasks.length === 0) return null
+      return h('section', { className: 'dt-overdue', 'aria-label': t('section.overdue') },
+        h('div', { className: 'dt-section-head dt-overdue-head' },
+          h('span', { className: 'dt-section-name' },
+            h('span', { className: 'dt-section-dot', 'data-overdue': '1' }),
+            t('section.overdue')),
+          h('span', { className: 'dt-section-count' }, t('section.count', { n: tasks.length })),
+        ),
+        h('p', { className: 'dt-overdue-hint' }, t('overdue.hint')),
+        h('div', { className: 'dt-list' },
+          tasks.map((task) => {
+            const parent = task.parentId ? parentById.get(task.parentId) : null
+            const sequential = parent !== null && parent !== undefined && parent.sequential === true
+            return h('div', {
+              key: task.id,
+              className: 'dt-task dt-overdue-row',
+              'data-status': 'overdue',
+            },
+              h('div', { className: 'dt-task-main' },
+                h('div', { className: 'dt-task-body' },
+                  h('p', { className: 'dt-task-title' }, task.title),
+                  h('div', { className: 'dt-task-meta' },
+                    h(StatusChip, { status: 'overdue', t }),
+                    h('span', { className: 'dt-badge', 'data-kind': 'date' }, formatMonthDay(task.date, lang, t)),
+                    task.originalDate
+                      ? h('span', { className: 'dt-badge' },
+                          t('overdue.original', { date: formatMonthDay(task.originalDate, lang, t) }))
+                      : null,
+                    (task.deferredCount ?? 0) > 0
+                      ? h('span', { className: 'dt-badge' }, t('overdue.deferred', { n: task.deferredCount }))
+                      : null,
+                    parent !== null && parent !== undefined
+                      ? h('span', {
+                          className: 'dt-badge',
+                          'data-kind': parent.kind === 'weekly' ? 'week' : 'month',
+                          title: parent.title,
+                        }, `${t(parent.kind === 'weekly' ? 'badge.week' : 'badge.month')} · ${parent.title}`)
+                      : null,
+                  ),
+                ),
+              ),
+              h('div', { className: 'dt-overdue-actions' },
+                h('button', {
+                  type: 'button',
+                  className: 'dt-btn dt-btn-primary dt-btn-sm',
+                  disabled: busy,
+                  onClick: () => { if (!busy) void onReschedule(task.id, todayKey, false) },
+                }, t('overdue.today')),
+                sequential
+                  ? h('button', {
+                      type: 'button',
+                      className: 'dt-btn dt-btn-sm',
+                      disabled: busy,
+                      onClick: () => { if (!busy) void onReschedule(task.id, todayKey, true) },
+                    }, t('overdue.shiftChain'))
+                  : null,
+                h('button', {
+                  type: 'button',
+                  className: 'dt-btn dt-btn-sm',
+                  disabled: busy,
+                  onClick: () => {
+                    setPicking(picking === task.id ? null : task.id)
+                    setPickDate(todayKey)
+                  },
+                }, t('overdue.reschedule')),
+                h('button', {
+                  type: 'button',
+                  className: 'dt-btn dt-btn-sm dt-btn-danger',
+                  disabled: busy,
+                  onClick: () => { if (!busy) void onSkip(task.id) },
+                }, t('overdue.drop')),
+              ),
+              picking === task.id
+                ? h('div', { className: 'dt-overdue-picker' },
+                    h('input', {
+                      type: 'date',
+                      className: 'dt-date',
+                      value: pickDate,
+                      'aria-label': t('overdue.reschedule'),
+                      disabled: busy,
+                      onChange: (event) => setPickDate(event.target.value),
+                    }),
+                    h('button', {
+                      type: 'button',
+                      className: 'dt-btn dt-btn-primary dt-btn-sm',
+                      disabled: busy || pickDate === '',
+                      onClick: () => {
+                        if (busy || pickDate === '') return
+                        void onReschedule(task.id, pickDate, false)
+                        setPicking(null)
+                      },
+                    }, t('overdue.confirm')),
+                    h('button', {
+                      type: 'button',
+                      className: 'dt-btn dt-btn-sm',
+                      disabled: busy,
+                      onClick: () => setPicking(null),
+                    }, t('overdue.cancel')),
+                  )
+                : null,
+            )
+          }),
+        ),
+      )
+    }
+
+    function DailyTaskRow({
+      task, parent, t, lang, busy, todayKey, nowMinutes, recurrenceMode, blockedIds,
+      onToggle, onUpdate, onDelete, onReschedule, onSkip, onRestore,
+    }) {
       const [editing, setEditing] = useState(false)
       const [confirm, setConfirm] = useState(false)
       const [saving, setSaving] = useState(false)
@@ -1496,7 +1765,9 @@ window.__ModuleLoader__.load({
       const [draftStart, setDraftStart] = useState(task.startTime ?? '')
       const [draftEnd, setDraftEnd] = useState(task.endTime ?? '')
       const [draftRecurrence, setDraftRecurrence] = useState(recurrenceMode)
-      const status = dailyStatus(task, todayKey, nowMinutes)
+      const status = dailyStatus(task, todayKey, nowMinutes, blockedIds)
+      const skipped = task.skipped === true
+      const blocked = status === 'blocked'
       const timeRange = formatTimeRange(task)
       const startMinutes = timeToMinutes(draftStart)
       const endMinutes = timeToMinutes(draftEnd)
@@ -1529,7 +1800,7 @@ window.__ModuleLoader__.load({
         setEditing(false)
       }
       const toggle = () => {
-        if (!busy && !editing) void onToggle(task.id, !task.done)
+        if (!busy && !editing && !blocked && !skipped) void onToggle(task.id, !task.done)
       }
       const submitEdit = async (event) => {
         event.preventDefault()
@@ -1558,7 +1829,7 @@ window.__ModuleLoader__.load({
             checked: task.done,
             label: t(task.done ? 'a11y.reopen' : 'a11y.markDone', { title: task.title }),
             onClick: toggle,
-            disabled: busy || editing,
+            disabled: busy || editing || blocked || skipped,
           }),
           h('div', { className: 'dt-task-body' },
             h('p', { className: 'dt-task-title' }, task.title),
@@ -1571,6 +1842,13 @@ window.__ModuleLoader__.load({
                     'data-kind': parent.kind === 'weekly' ? 'week' : 'month',
                     title: parent.title,
                   }, `${t(parent.kind === 'weekly' ? 'badge.week' : 'badge.month')} · ${parent.title}`)
+                : null,
+              task.originalDate
+                ? h('span', { className: 'dt-badge' },
+                    t('overdue.original', { date: formatMonthDay(task.originalDate, lang, t) }))
+                : null,
+              (task.deferredCount ?? 0) > 0
+                ? h('span', { className: 'dt-badge' }, t('overdue.deferred', { n: task.deferredCount }))
                 : null,
             ),
           ),
@@ -1603,6 +1881,41 @@ window.__ModuleLoader__.load({
               )
             : null,
         ),
+        !editing && status === 'overdue'
+          ? h('div', { className: 'dt-task-quick' },
+              h('button', {
+                type: 'button',
+                className: 'dt-btn dt-btn-primary dt-btn-sm',
+                disabled: busy,
+                onClick: () => { if (!busy) void onReschedule(task.id, addDaysKey(todayKey, 1), false) },
+              }, t('overdue.tomorrow')),
+              parent !== null && parent !== undefined && parent.sequential === true
+                ? h('button', {
+                    type: 'button',
+                    className: 'dt-btn dt-btn-sm',
+                    disabled: busy,
+                    onClick: () => { if (!busy) void onReschedule(task.id, addDaysKey(todayKey, 1), true) },
+                  }, t('overdue.shiftChain'))
+                : null,
+              h('button', {
+                type: 'button',
+                className: 'dt-btn dt-btn-sm dt-btn-danger',
+                disabled: busy,
+                onClick: () => { if (!busy) void onSkip(task.id) },
+              }, t('overdue.drop')),
+            )
+          : null,
+        !editing && skipped
+          ? h('div', { className: 'dt-task-quick' },
+              h('span', { className: 'dt-quick-note' }, t('task.skippedNote')),
+              h('button', {
+                type: 'button',
+                className: 'dt-btn dt-btn-sm',
+                disabled: busy,
+                onClick: () => { if (!busy) void onRestore(task.id) },
+              }, t('action.restore')),
+            )
+          : null,
         editing
           ? h('form', {
               className: 'dt-task-editor',
@@ -1732,13 +2045,18 @@ window.__ModuleLoader__.load({
     }
 
     /** A weekly goal shown inside its monthly goal card, with its daily tasks. */
-    function GoalSubgoal({ goal, tasks, t, lang, todayKey, nowMinutes, recurrenceBySeries, busy, onToggle, onOpenDay, onOpenWeek }) {
+    function GoalSubgoal({
+      goal, tasks, t, lang, todayKey, nowMinutes, recurrenceBySeries, busy, blockedIds,
+      onToggle, onOpenDay, onOpenWeek, onRestore,
+    }) {
       const children = tasks
         .filter((item) => item.kind === 'daily' && item.parentId === goal.id)
-        .sort((a, b) =>
-          String(a.date).localeCompare(String(b.date)) ||
-          compareDailyTime(a, b) ||
-          sortByCreated(a, b))
+        .sort(goal.sequential === true
+          ? chainCompare
+          : (a, b) =>
+              String(a.date).localeCompare(String(b.date)) ||
+              compareDailyTime(a, b) ||
+              sortByCreated(a, b))
       const progress = goalProgressOf(goal, tasks)
       const status = goalRollupStatus(goal, tasks, todayKey, nowMinutes)
       return h('div', {
@@ -1770,7 +2088,7 @@ window.__ModuleLoader__.load({
         children.length > 0
           ? h('ul', { className: 'dt-goal-children' },
               children.map((child) => {
-                const childStatus = dailyStatus(child, todayKey, nowMinutes)
+                const childStatus = dailyStatus(child, todayKey, nowMinutes, blockedIds)
                 const childTime = formatTimeRange(child)
                 const childRecurrence = child.seriesId ? recurrenceBySeries.get(child.seriesId) ?? 'none' : 'none'
                 return h('li', {
@@ -1782,11 +2100,28 @@ window.__ModuleLoader__.load({
                   h(CheckButton, {
                     checked: child.done,
                     label: t(child.done ? 'a11y.reopen' : 'a11y.markDone', { title: child.title }),
-                    onClick: () => { if (!busy) void onToggle(child.id, !child.done) },
-                    disabled: busy,
+                    onClick: () => {
+                      if (!busy && !child.skipped && childStatus !== 'blocked') void onToggle(child.id, !child.done)
+                    },
+                    disabled: busy || child.skipped === true || childStatus === 'blocked',
                   }),
+                  goal.sequential === true
+                    ? h('span', { className: 'dt-step-badge' },
+                        t('goal.step', { n: children.indexOf(child) + 1 }))
+                    : null,
                   h('span', { className: 'dt-child-title' }, child.title),
                   h(RecurrenceChip, { mode: childRecurrence, t, small: true }),
+                  childStatus === 'blocked' || childStatus === 'skipped' || childStatus === 'missed'
+                    ? h('span', { className: 'dt-child-flag' }, t(`status.${childStatus}`))
+                    : null,
+                  child.skipped === true && onRestore
+                    ? h('button', {
+                        type: 'button',
+                        className: 'dt-mini-btn',
+                        disabled: busy,
+                        onClick: () => { if (!busy) void onRestore(child.id) },
+                      }, t('action.restore'))
+                    : null,
                   childTime
                     ? h('span', { className: 'dt-child-time' }, childTime)
                     : null,
@@ -1806,11 +2141,13 @@ window.__ModuleLoader__.load({
 
     function GoalCard({
       goal, children, weeks = [], tasks, t, lang, todayKey, nowMinutes, recurrenceBySeries, busy,
-      onToggle, onUpdate, onDelete, onAddChild, onOpenDay, onOpenWeek,
+      blockedIds, onToggle, onUpdate, onDelete, onAddChild, onOpenDay, onOpenWeek,
+      onReschedule, onSkip, onRestore,
     }) {
       const [editing, setEditing] = useState(false)
       const [confirm, setConfirm] = useState(false)
       const [confirmToggle, setConfirmToggle] = useState(false)
+      const [confirmDrop, setConfirmDrop] = useState(false)
       const [saving, setSaving] = useState(false)
       const [childTitle, setChildTitle] = useState('')
       const [childDate, setChildDate] = useState(() => {
@@ -1828,14 +2165,22 @@ window.__ModuleLoader__.load({
       const doneCount = progress.done
       const total = progress.total
       const value = percent(doneCount, total)
-      const hasChildren = total > 0
       const descendants = countDescendants(goal, tasks)
+      const hasChildren = descendants > 0
       const rangeStart = goal.kind === 'weekly' ? goal.weekStart : `${goal.month}-01`
       const rangeEnd = goal.kind === 'weekly' ? addDaysKey(goal.weekStart, 6) : monthEndKey(goal.month)
       const checkLabel = descendants > 0
         ? t(goal.done ? 'goal.toggleReopenWithChildren' : 'goal.toggleWithChildren', { title: goal.title, n: descendants })
         : t(goal.done ? 'a11y.reopen' : 'a11y.markDone', { title: goal.title })
       const status = goalRollupStatus(goal, tasks, todayKey, nowMinutes)
+      const sequential = goal.sequential === true
+      const orderedChildren = sequential ? children.slice().sort(chainCompare) : children
+      const activeStep = sequential
+        ? orderedChildren.find((child) => !child.done && !child.skipped) ?? null
+        : null
+      const activeStepNumber = activeStep === null ? 0 : orderedChildren.indexOf(activeStep) + 1
+      const chainOverdue = activeStep !== null &&
+        dailyStatus(activeStep, todayKey, nowMinutes, blockedIds) === 'overdue'
       const parentMonth = goal.kind === 'weekly' && goal.parentId
         ? tasks.find((item) => item.id === goal.parentId) ?? null
         : null
@@ -1895,6 +2240,26 @@ window.__ModuleLoader__.load({
                   disabled: busy || saving,
                 })
               : h('h3', { className: 'dt-goal-title' }, goal.title),
+            !editing && !isMonth
+              ? h('div', { className: 'dt-goal-headflags' },
+                  h('button', {
+                    type: 'button',
+                    className: 'dt-chipbtn',
+                    'data-on': sequential ? '1' : '0',
+                    'aria-pressed': sequential ? 'true' : 'false',
+                    'aria-label': t('a11y.sequential', { title: goal.title }),
+                    title: t('goal.sequentialHint'),
+                    disabled: busy,
+                    onClick: () => {
+                      if (busy) return
+                      setConfirm(false)
+                      setConfirmToggle(false)
+                      setConfirmDrop(false)
+                      void onUpdate(goal.id, { sequential: !sequential })
+                    },
+                  }, h(Icon, { name: 'repeat', size: 11 }), t('goal.sequential')),
+                )
+              : null,
           ),
           !editing
             ? h('div', { className: 'dt-task-actions' },
@@ -1904,15 +2269,23 @@ window.__ModuleLoader__.load({
                   title: t('a11y.editGoal', { title: goal.title }),
                   'aria-label': t('a11y.editGoal', { title: goal.title }),
                   disabled: busy,
-                  onClick: () => { setEditing(true); setConfirm(false); setConfirmToggle(false) },
+                  onClick: () => { setEditing(true); setConfirm(false); setConfirmToggle(false); setConfirmDrop(false) },
                 }, h(Icon, { name: 'pencil', size: 15 })),
+                h('button', {
+                  type: 'button',
+                  className: 'dt-iconbtn',
+                  title: t('goal.dropGoal'),
+                  'aria-label': t('goal.dropGoal'),
+                  disabled: busy || goal.done || goal.skipped === true,
+                  onClick: () => { setConfirm(false); setConfirmToggle(false); setConfirmDrop(true) },
+                }, h(Icon, { name: 'x', size: 15 })),
                 h('button', {
                   type: 'button',
                   className: 'dt-iconbtn',
                   title: t('a11y.deleteGoal', { title: goal.title }),
                   'aria-label': t('a11y.deleteGoal', { title: goal.title }),
                   disabled: busy,
-                  onClick: () => { setConfirm(true); setConfirmToggle(false) },
+                  onClick: () => { setConfirm(true); setConfirmToggle(false); setConfirmDrop(false) },
                 }, h(Icon, { name: 'trash', size: 15 })),
               )
             : null,
@@ -1957,6 +2330,39 @@ window.__ModuleLoader__.load({
           ),
           total > 0 ? h(Progress, { value, className: 'dt-goal-progress' }) : null,
         ),
+        goal.skipped === true
+          ? h('p', { className: 'dt-goal-flag-note' }, t('goal.skippedNote'))
+          : null,
+        chainOverdue
+          ? h('div', { className: 'dt-chain-banner', role: 'status' },
+              h('span', { className: 'dt-chain-banner-text' },
+                t('goal.chainOverdue', { n: activeStepNumber, title: activeStep.title })),
+              h('div', { className: 'dt-chain-banner-actions' },
+                h('button', {
+                  type: 'button',
+                  className: 'dt-btn dt-btn-primary dt-btn-sm',
+                  disabled: busy,
+                  onClick: () => {
+                    if (!busy) void onReschedule(activeStep.id, addDaysKey(todayKey, 1), false)
+                  },
+                }, t('goal.chainShiftOne')),
+                h('button', {
+                  type: 'button',
+                  className: 'dt-btn dt-btn-sm',
+                  disabled: busy,
+                  onClick: () => {
+                    if (!busy) void onReschedule(activeStep.id, addDaysKey(todayKey, 1), true)
+                  },
+                }, t('overdue.shiftChain')),
+                h('button', {
+                  type: 'button',
+                  className: 'dt-btn dt-btn-sm',
+                  disabled: busy,
+                  onClick: () => { if (!busy) void onSkip(activeStep.id) },
+                }, t('goal.skipStep')),
+              ),
+            )
+          : null,
         confirm
           ? h('div', { className: 'dt-confirm', role: 'alert' },
               h('span', null, descendants > 0 ? t('goal.deleteConfirm', { n: descendants }) : t('goal.deleteConfirmEmpty')),
@@ -2000,6 +2406,26 @@ window.__ModuleLoader__.load({
               }, t('action.cancel')),
             )
           : null,
+        confirmDrop
+          ? h('div', { className: 'dt-confirm', role: 'alert' },
+              h('span', null, t('goal.dropConfirm')),
+              h('button', {
+                type: 'button',
+                className: 'dt-btn dt-btn-danger dt-btn-sm',
+                disabled: busy,
+                onClick: async () => {
+                  const ok = await onSkip(goal.id)
+                  if (ok) setConfirmDrop(false)
+                },
+              }, t('goal.dropGoal')),
+              h('button', {
+                type: 'button',
+                className: 'dt-btn dt-btn-sm',
+                disabled: busy,
+                onClick: () => setConfirmDrop(false),
+              }, t('action.cancel')),
+            )
+          : null,
         isMonth && weeks.length > 0
           ? h('div', { className: 'dt-week-groups' },
               weeks.map((week) => h(GoalSubgoal, {
@@ -2011,17 +2437,19 @@ window.__ModuleLoader__.load({
                 todayKey,
                 nowMinutes,
                 recurrenceBySeries,
+                blockedIds,
                 busy,
                 onToggle,
                 onOpenDay,
                 onOpenWeek,
+                onRestore,
               })),
             )
           : null,
-        total > 0
+        orderedChildren.length > 0
           ? h('ul', { className: 'dt-goal-children' },
-              children.map((child) => {
-                const childStatus = dailyStatus(child, todayKey, nowMinutes)
+              orderedChildren.map((child) => {
+                const childStatus = dailyStatus(child, todayKey, nowMinutes, blockedIds)
                 const childTime = formatTimeRange(child)
                 const childRecurrence = child.seriesId ? recurrenceBySeries.get(child.seriesId) ?? 'none' : 'none'
                 return h('li', {
@@ -2033,11 +2461,28 @@ window.__ModuleLoader__.load({
                   h(CheckButton, {
                     checked: child.done,
                     label: t(child.done ? 'a11y.reopen' : 'a11y.markDone', { title: child.title }),
-                    onClick: () => { if (!busy) void onToggle(child.id, !child.done) },
-                    disabled: busy,
+                    onClick: () => {
+                      if (!busy && !child.skipped && childStatus !== 'blocked') void onToggle(child.id, !child.done)
+                    },
+                    disabled: busy || child.skipped === true || childStatus === 'blocked',
                   }),
+                  sequential
+                    ? h('span', { className: 'dt-step-badge' },
+                        t('goal.step', { n: orderedChildren.indexOf(child) + 1 }))
+                    : null,
                   h('span', { className: 'dt-child-title' }, child.title),
                   h(RecurrenceChip, { mode: childRecurrence, t, small: true }),
+                  childStatus === 'blocked' || childStatus === 'skipped' || childStatus === 'missed'
+                    ? h('span', { className: 'dt-child-flag' }, t(`status.${childStatus}`))
+                    : null,
+                  child.skipped === true
+                    ? h('button', {
+                        type: 'button',
+                        className: 'dt-mini-btn',
+                        disabled: busy,
+                        onClick: () => { if (!busy) void onRestore(child.id) },
+                      }, t('action.restore'))
+                    : null,
                   childTime
                     ? h('span', { className: 'dt-child-time' }, childTime)
                     : null,
@@ -2473,13 +2918,29 @@ window.__ModuleLoader__.load({
 
     function DailyView({
       t, lang, date, todayKey, nowMinutes, tasks, allTasks, childrenMap, byId, todayParentOptions,
-      recurrenceBySeries,
+      recurrenceBySeries, blockedIds, overdue, isToday,
       busy, onShift, onReset, onToggle, onUpdate, onDelete, onCreate,
+      onReschedule, onSkip, onRestore,
       weekGoals, monthGoals, onOpenWeek, onOpenMonth, capacity, onSaveCapacity, onOpenDay,
     }) {
       const sorted = tasks.slice().sort(sortDaily)
-      const todo = sorted.filter((task) => !task.done)
+      const todo = sorted.filter((task) => !task.done && !task.skipped)
       const done = sorted.filter((task) => task.done)
+      const skippedList = sorted.filter((task) => !task.done && task.skipped)
+      const sharedRowProps = {
+        t,
+        lang,
+        busy,
+        todayKey,
+        nowMinutes,
+        blockedIds,
+        onToggle,
+        onUpdate,
+        onDelete,
+        onReschedule,
+        onSkip,
+        onRestore,
+      }
       return h(React.Fragment, null,
         h('div', { className: 'dt-layout' },
           h('div', { className: 'dt-main' },
@@ -2492,6 +2953,18 @@ window.__ModuleLoader__.load({
               onGoWeek: onOpenWeek,
               onGoMonth: onOpenMonth,
             }),
+            isToday && overdue.length > 0
+              ? h(OverdueSection, {
+                  tasks: overdue,
+                  parentById: byId,
+                  t,
+                  lang,
+                  todayKey,
+                  busy,
+                  onReschedule,
+                  onSkip,
+                })
+              : null,
             todo.length > 0
               ? h(React.Fragment, null,
                   h('div', { className: 'dt-section-head' },
@@ -2500,25 +2973,36 @@ window.__ModuleLoader__.load({
                   ),
                   h('div', { className: 'dt-list' },
                     todo.map((task) => h(DailyTaskRow, {
+                      ...sharedRowProps,
                       key: task.id,
                       task,
                       parent: task.parentId ? byId.get(task.parentId) : null,
-                      t,
-                      busy,
-                      todayKey,
-                      nowMinutes,
                       recurrenceMode: task.seriesId ? recurrenceBySeries.get(task.seriesId) ?? 'none' : 'none',
-                      onToggle,
-                      onUpdate,
-                      onDelete,
                     })),
                   ),
                 )
               : null,
-            todo.length === 0 && done.length === 0
+            todo.length === 0 && done.length === 0 && skippedList.length === 0
               ? h('div', { className: 'dt-empty' },
                   h('p', { className: 'dt-empty-title' }, t('daily.empty.title')),
                   h('p', { className: 'dt-empty-desc' }, t('daily.empty.desc')),
+                )
+              : null,
+            skippedList.length > 0
+              ? h(React.Fragment, null,
+                  h('div', { className: 'dt-section-head' },
+                    h('span', { className: 'dt-section-name' }, h('span', { className: 'dt-section-dot', 'data-muted': '1' }), t('section.skipped')),
+                    h('span', { className: 'dt-section-count' }, t('section.count', { n: skippedList.length })),
+                  ),
+                  h('div', { className: 'dt-list' },
+                    skippedList.map((task) => h(DailyTaskRow, {
+                      ...sharedRowProps,
+                      key: task.id,
+                      task,
+                      parent: task.parentId ? byId.get(task.parentId) : null,
+                      recurrenceMode: task.seriesId ? recurrenceBySeries.get(task.seriesId) ?? 'none' : 'none',
+                    })),
+                  ),
                 )
               : null,
             done.length > 0
@@ -2529,17 +3013,11 @@ window.__ModuleLoader__.load({
                   ),
                   h('div', { className: 'dt-list' },
                     done.map((task) => h(DailyTaskRow, {
+                      ...sharedRowProps,
                       key: task.id,
                       task,
                       parent: task.parentId ? byId.get(task.parentId) : null,
-                      t,
-                      busy,
-                      todayKey,
-                      nowMinutes,
                       recurrenceMode: task.seriesId ? recurrenceBySeries.get(task.seriesId) ?? 'none' : 'none',
-                      onToggle,
-                      onUpdate,
-                      onDelete,
                     })),
                   ),
                 )
@@ -2574,8 +3052,9 @@ window.__ModuleLoader__.load({
 
     function GoalBoard({
       kind, t, lang, anchorDate, todayKey, nowMinutes, goals, tasks, childrenMap, busy,
-      recurrenceBySeries,
+      recurrenceBySeries, blockedIds,
       onToggle, onUpdate, onDelete, onAddChild, onCreate, onOpenDay, onOpenWeek,
+      onReschedule, onSkip, onRestore,
     }) {
       const isWeek = kind === 'weekly'
       const sorted = goals.slice().sort(sortGoals)
@@ -2604,6 +3083,7 @@ window.__ModuleLoader__.load({
                   todayKey,
                   nowMinutes,
                   recurrenceBySeries,
+                  blockedIds,
                   busy,
                   onToggle,
                   onUpdate,
@@ -2611,6 +3091,9 @@ window.__ModuleLoader__.load({
                   onAddChild,
                   onOpenDay,
                   onOpenWeek,
+                  onReschedule,
+                  onSkip,
+                  onRestore,
                 })
               }),
             ),
@@ -2630,6 +3113,7 @@ window.__ModuleLoader__.load({
       'recurrence-window-closed': 'error.recurrenceClosed',
       'recurrence-outside-week': 'error.recurrenceOutsideWeek',
       'recurrence-past': 'error.recurrencePast',
+      blocked: 'error.blocked',
     }
 
     function apiErrorMessage(payload, status) {
@@ -2759,11 +3243,19 @@ window.__ModuleLoader__.load({
       const createTask = useCallback((fields) => perform(() => apiAction('create', { task: fields })), [perform])
       const updateTask = useCallback((id, patch) => perform(() => apiAction('update', { id, patch })), [perform])
       const setDone = useCallback((id, done) => perform(() => apiAction('setDone', { id, done })), [perform])
+      const rescheduleTask = useCallback((id, date, shiftChain) => perform(() => apiAction('reschedule', {
+        id,
+        date,
+        shiftChain: shiftChain === true,
+      })), [perform])
+      const skipTask = useCallback((id) => perform(() => apiAction('skip', { id })), [perform])
+      const restoreTask = useCallback((id) => perform(() => apiAction('restore', { id })), [perform])
       const deleteTask = useCallback((id) => perform(() => apiAction('delete', { id })), [perform])
       const saveCapacity = useCallback((capacity) => perform(() => apiAction('setCapacity', { capacity })), [perform])
 
       const tasks = state?.tasks ?? []
       const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks])
+      const blockedIds = useMemo(() => blockedTaskIds(tasks), [tasks])
       const childrenMap = useMemo(() => {
         const map = new Map()
         for (const task of tasks) {
@@ -2782,6 +3274,13 @@ window.__ModuleLoader__.load({
 
       const todayKey = localDateKey(now)
       const nowMinutes = now.getHours() * 60 + now.getMinutes()
+      const overdueTasks = useMemo(() => tasks
+        .filter((task) =>
+          task.kind === 'daily' && task.date < todayKey && !task.done && !task.skipped
+          && !blockedIds.has(task.id))
+        .sort((a, b) =>
+          String(a.date).localeCompare(String(b.date)) || compareDailyTime(a, b) || sortByCreated(a, b)),
+      [tasks, todayKey, blockedIds])
       useEffect(() => {
         const previous = previousTodayRef.current
         if (previous === todayKey) return
@@ -2986,12 +3485,18 @@ window.__ModuleLoader__.load({
                 byId,
                 todayParentOptions,
                 recurrenceBySeries,
+                blockedIds,
+                overdue: overdueTasks,
+                isToday,
                 busy,
                 onShift: shiftPeriod,
                 onReset: resetPeriod,
                 onToggle: setDone,
                 onUpdate: updateTask,
                 onDelete: deleteTask,
+                onReschedule: rescheduleTask,
+                onSkip: skipTask,
+                onRestore: restoreTask,
                 onCreate: addDailyTask,
                 weekGoals,
                 monthGoals,
@@ -3013,10 +3518,14 @@ window.__ModuleLoader__.load({
                 tasks,
                 childrenMap,
                 recurrenceBySeries,
+                blockedIds,
                 busy,
                 onToggle: setDone,
                 onUpdate: updateTask,
                 onDelete: deleteTask,
+                onReschedule: rescheduleTask,
+                onSkip: skipTask,
+                onRestore: restoreTask,
                 onAddChild: addSubtask,
                 onCreate: addGoal,
                 onOpenDay: openDay,

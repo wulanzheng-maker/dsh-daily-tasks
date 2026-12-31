@@ -138,3 +138,37 @@ test('bad requests have real status codes and leave stored state alone', async (
     headers: { host: '127.0.0.1:64797', origin: 'http://127.0.0.1:64797' },
   }), true)
 })
+
+test('the HTTP interface reschedules, skips, and restores tasks', async (t) => {
+  const { base } = await makeServer(t)
+  const post = (body) => jsonRequest(`${base}/action`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+
+  const created = await post({ action: 'create', task: { title: '过期任务', date: '2026-12-22' } })
+  assert.equal(created.status, 200)
+  const id = created.body.task.id
+
+  const moved = await post({ action: 'reschedule', id, date: '2026-12-24' })
+  assert.equal(moved.status, 200)
+  assert.equal(moved.body.task.date, '2026-12-24')
+  assert.equal(moved.body.task.originalDate, '2026-12-22')
+  assert.equal(moved.body.task.deferredCount, 1)
+  assert.deepEqual(moved.body.shifted, [])
+
+  const skipped = await post({ action: 'skip', id })
+  assert.equal(skipped.status, 200)
+  assert.equal(skipped.body.task.skipped, true)
+  assert.deepEqual(skipped.body.skippedIds, [id])
+
+  const restored = await post({ action: 'restore', id })
+  assert.equal(restored.status, 200)
+  assert.equal(restored.body.task.skipped, false)
+  assert.equal(restored.body.task.skipKind, null)
+
+  const invalid = await post({ action: 'reschedule', id, date: 'not-a-date' })
+  assert.equal(invalid.status, 400)
+  assert.equal(invalid.body.error.code, 'invalid')
+})

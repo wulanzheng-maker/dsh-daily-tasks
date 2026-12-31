@@ -199,6 +199,8 @@ test('calendarMonthStats counts every daily task in the month and reuses the ove
   const context = vm.createContext({})
   vm.runInContext([
     extractFunction(source, 'timeToMinutes'),
+    extractFunction(source, 'chainCompare'),
+    extractFunction(source, 'blockedTaskIds'),
     extractFunction(source, 'dailyStatus'),
     'function percent(done, total) { return total > 0 ? Math.round((done / total) * 100) : 0 }',
     extractFunction(source, 'calendarMonthStats'),
@@ -232,4 +234,47 @@ test('calendarMonthStats counts every daily task in the month and reuses the ove
   // Empty month: zero everything, no NaN.
   const empty = vm.runInContext('calendarMonthStats("2026-11", tasks, "2026-12-29", 570)', Object.assign(context, { tasks }))
   assert.deepEqual({ ...empty }, { total: 0, done: 0, overdue: 0, rate: 0, activeDays: 0, perfectDays: 0 })
+})
+
+test('sequential steps, skipped tasks, and overdue recovery follow the new rules', async () => {
+  const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
+  const context = vm.createContext({})
+  vm.runInContext([
+    extractFunction(source, 'timeToMinutes'),
+    extractFunction(source, 'chainCompare'),
+    extractFunction(source, 'blockedTaskIds'),
+    extractFunction(source, 'dailyStatus'),
+    'function percent(done, total) { return total > 0 ? Math.round((done / total) * 100) : 0 }',
+    extractFunction(source, 'goalProgressOf'),
+    extractFunction(source, 'calendarMonthStats'),
+  ].join('\n'), context)
+
+  const tasks = [
+    { id: 'goal', kind: 'weekly', weekStart: '2026-12-21', sequential: true, done: false },
+    { id: 's1', kind: 'daily', parentId: 'goal', date: '2026-12-23', order: 1, done: true },
+    { id: 's2', kind: 'daily', parentId: 'goal', date: '2026-12-24', order: 2, done: false },
+    { id: 's3', kind: 'daily', parentId: 'goal', date: '2026-12-25', order: 3, done: false },
+    { id: 'dropped', kind: 'daily', parentId: 'goal', date: '2026-12-24', order: 4, done: false, skipped: true, skipKind: 'dropped' },
+  ]
+  Object.assign(context, { tasks })
+  assert.deepEqual([...vm.runInContext('Array.from(blockedTaskIds(tasks)).sort()', context)], ['s3'])
+  assert.equal(vm.runInContext('dailyStatus(tasks[2], "2026-12-26", 600, blockedTaskIds(tasks))', context), 'overdue')
+  assert.equal(vm.runInContext('dailyStatus(tasks[3], "2026-12-26", 600, blockedTaskIds(tasks))', context), 'blocked')
+  assert.equal(vm.runInContext('dailyStatus(tasks[4], "2026-12-26", 600, blockedTaskIds(tasks))', context), 'skipped')
+  assert.equal(
+    vm.runInContext('dailyStatus({ kind: "daily", date: "2026-12-24", done: false, skipped: true, skipKind: "missed" }, "2026-12-26", 600, new Set())', context),
+    'missed',
+  )
+  assert.deepEqual({ ...vm.runInContext('goalProgressOf(tasks[0], tasks)', context) }, { done: 1, total: 3 })
+  assert.deepEqual(
+    { ...vm.runInContext('calendarMonthStats("2026-12", tasks, "2026-12-26", 600)', context) },
+    { total: 3, done: 1, overdue: 1, rate: 33, activeDays: 3, perfectDays: 1 },
+  )
+
+  assert.match(source, /function OverdueSection\(/)
+  assert.match(source, /onReschedule: rescheduleTask/)
+  assert.match(source, /onSkip: skipTask/)
+  assert.match(source, /onRestore: restoreTask/)
+  assert.match(source, /dt-chain-banner/)
+  assert.match(source, /data-on': sequential \? '1' : '0'/)
 })
