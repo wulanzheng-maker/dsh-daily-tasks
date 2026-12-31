@@ -1,6 +1,6 @@
 {
   "name": "dsh-daily-tasks",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "description": "把周目标、月目标拆成每天能完成的小任务。",
   "author": {
     "name": "wulanzheng-maker"

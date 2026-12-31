@@ -62,7 +62,7 @@ function readPluginVersion(pluginRoot) {
       // try the next manifest
     }
   }
-  return '0.5.3'
+  return '0.5.4'
 }
 
 function readUiHtml(pluginRoot) {

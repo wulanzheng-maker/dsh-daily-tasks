@@ -1,6 +1,6 @@
 {
   "name": "@wulanzheng-maker/dsh-daily-tasks",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "type": "module",
   "description": "日常任务：把周目标、月目标拆成每天能完成的小任务。",
   "license": "MIT",

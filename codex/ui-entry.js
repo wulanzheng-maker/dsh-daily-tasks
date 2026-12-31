@@ -8,7 +8,7 @@ import {
 } from '@modelcontextprotocol/ext-apps/app-with-deps'
 
 const APP_NAME = 'daily-tasks-ui'
-const APP_VERSION = '0.5.3'
+const APP_VERSION = '0.5.4'
 const BRIDGE_TIMEOUT_MS = 12_000
 
 function pickLanguage(context) {

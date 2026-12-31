@@ -60,9 +60,9 @@ async function buildUi() {
         --dsw-alias-brand-primary: var(--color-text-info, #2563eb);
         --dsw-alias-label-primary: var(--color-text-primary, #111827);
         --dsw-alias-label-secondary: var(--color-text-secondary, #667085);
-        --dsw-alias-state-error-primary: var(--color-text-danger, #dc2626);
-        --dsw-alias-state-success-primary: var(--color-text-success, #15803d);
-        --dsw-alias-state-warn-primary: var(--color-text-warning, #b45309);
+        --dsw-alias-state-error-primary: #e5484d;
+        --dsw-alias-state-success-primary: #16a34a;
+        --dsw-alias-state-warn-primary: #d97706;
       }
       @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
@@ -75,9 +75,9 @@ async function buildUi() {
           --dsw-alias-brand-primary: var(--color-text-info, #60a5fa);
           --dsw-alias-label-primary: var(--color-text-primary, #f3f4f6);
           --dsw-alias-label-secondary: var(--color-text-secondary, #a1a1aa);
-          --dsw-alias-state-error-primary: var(--color-text-danger, #f87171);
-          --dsw-alias-state-success-primary: var(--color-text-success, #4ade80);
-          --dsw-alias-state-warn-primary: var(--color-text-warning, #fbbf24);
+          --dsw-alias-state-error-primary: #ff6b6b;
+          --dsw-alias-state-success-primary: #4ade80;
+          --dsw-alias-state-warn-primary: #f5c451;
         }
       }
       :root[data-theme="dark"] {
@@ -90,9 +90,9 @@ async function buildUi() {
         --dsw-alias-brand-primary: var(--color-text-info, #60a5fa);
         --dsw-alias-label-primary: var(--color-text-primary, #f3f4f6);
         --dsw-alias-label-secondary: var(--color-text-secondary, #a1a1aa);
-        --dsw-alias-state-error-primary: var(--color-text-danger, #f87171);
-        --dsw-alias-state-success-primary: var(--color-text-success, #4ade80);
-        --dsw-alias-state-warn-primary: var(--color-text-warning, #fbbf24);
+        --dsw-alias-state-error-primary: #ff6b6b;
+        --dsw-alias-state-success-primary: #4ade80;
+        --dsw-alias-state-warn-primary: #f5c451;
       }
       html, body, #root { height: 100%; margin: 0; min-height: 0; }
       body {

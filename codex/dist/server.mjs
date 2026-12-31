@@ -18470,7 +18470,7 @@ function readPluginVersion(pluginRoot) {
     } catch {
     }
   }
-  return "0.5.3";
+  return "0.5.4";
 }
 function readUiHtml(pluginRoot) {
   const filePath = path2.join(pluginRoot, "codex", "dist", "ui.html");

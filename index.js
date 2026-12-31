@@ -2,7 +2,7 @@ import { createDailyTaskRoutes, API_PREFIX } from './lib/routes.js'
 import { TaskService } from './lib/task-service.js'
 import { createDailyTaskTools } from './lib/tools.js'
 
-const VERSION = '0.5.3'
+const VERSION = '0.5.4'
 
 export function apply(ctx) {
   const service = new TaskService()
