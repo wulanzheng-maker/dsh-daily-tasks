@@ -249,3 +249,41 @@ test('agent tools expose long-term recurrence modes and month-aware listing', as
     recurrence: 'long-daily',
   })).ok, false)
 })
+
+test('monthly goal lists several weekly children sorted by week start', async (t) => {
+  const { tools } = await makeTools(t)
+
+  const monthly = await tools.daily_tasks_create.execute({
+    kind: 'monthly',
+    title: '十二月目标',
+    date: '2026-12-01',
+  })
+  assert.equal(monthly.ok, true)
+
+  const later = await tools.daily_tasks_create.execute({
+    kind: 'weekly',
+    title: '本周目标',
+    date: '2026-12-24',
+  })
+  const earlier = await tools.daily_tasks_create.execute({
+    kind: 'weekly',
+    title: '上周目标',
+    date: '2026-12-10',
+  })
+  for (const weekly of [later, earlier]) {
+    const attached = await tools.daily_tasks_update.execute({
+      id: weekly.task.id,
+      parentId: monthly.task.id,
+    })
+    assert.equal(attached.ok, true)
+  }
+
+  const listing = await tools.daily_tasks_list.execute({ date: '2026-12-24' })
+  assert.equal(listing.ok, true, listing.error)
+  assert.equal(listing.monthly.length, 1)
+  const weeklyChildren = listing.monthly[0].children.filter((child) => child.kind === 'weekly')
+  assert.deepEqual(weeklyChildren.map((child) => child.weekStart), ['2026-12-07', '2026-12-21'])
+  const rendered = tools.daily_tasks_list.output.render({}, listing)[0].text
+  assert.doesNotMatch(rendered, /操作失败/)
+  assert.match(rendered, /本周目标/)
+})

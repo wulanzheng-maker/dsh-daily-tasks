@@ -18067,8 +18067,16 @@ function short(task, state) {
   if (task.note) out.note = task.note;
   return out;
 }
+function scheduleKey(task) {
+  if (task.kind === "weekly") return task.weekStart ?? "";
+  if (task.kind === "monthly") return task.month ?? "";
+  return task.date ?? "";
+}
+function createdAtKey(task) {
+  return String(task.createdAt ?? "");
+}
 function childrenOf(state, parentId) {
-  return state.tasks.filter((task) => task.parentId === parentId).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
+  return state.tasks.filter((task) => task.parentId === parentId).sort((a, b) => scheduleKey(a).localeCompare(scheduleKey(b)) || createdAtKey(a).localeCompare(createdAtKey(b)));
 }
 function viewGoal(state, task) {
   const children = childrenOf(state, task.id);
@@ -18166,7 +18174,7 @@ function createDailyTaskTools(service) {
           const weekStart = startOfWeek(date3);
           const weekEnd = endOfWeek(date3);
           const month = monthOf(date3);
-          const daily = state.tasks.filter((task) => task.kind === "daily" && task.date === date3).sort((a, b) => Number(a.done) - Number(b.done) || a.createdAt.localeCompare(b.createdAt));
+          const daily = state.tasks.filter((task) => task.kind === "daily" && task.date === date3).sort((a, b) => Number(a.done) - Number(b.done) || createdAtKey(a).localeCompare(createdAtKey(b)));
           const weekly = state.tasks.filter((task) => task.kind === "weekly" && task.weekStart === weekStart).map((task) => viewGoal(state, task));
           const monthly = state.tasks.filter((task) => task.kind === "monthly" && task.month === month).map((task) => viewGoal(state, task));
           return {
