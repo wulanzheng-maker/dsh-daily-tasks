@@ -584,3 +584,194 @@ test('long-term recurrence never expires and can start on future tasks; past tas
   assert.equal(state.recurrences.some((item) => item.id === daily.task.seriesId), true)
   assert.ok(state.tasks.some((task) => task.seriesId === daily.task.seriesId && task.date === '2027-01-10'))
 })
+
+test('missed recurring occurrences are skipped while one-off overdue tasks stay pending', async (t) => {
+  const { service } = await makeService(t)
+  const oneOff = await service.createTask({ title: '一次性逾期', date: '2026-12-23' })
+  const recurring = await service.createTask({
+    title: '每天喝水',
+    date: '2026-12-24',
+    recurrence: 'long-daily',
+  })
+
+  // Move two days ahead: the 12-24 and 12-25 occurrences were never finished.
+  service.now = () => new Date('2026-12-26T04:00:00.000Z')
+  const state = await service.getState()
+  const series = state.tasks.filter((task) => task.seriesId === recurring.task.seriesId)
+  const byDate = new Map(series.map((task) => [task.date, task]))
+  for (const date of ['2026-12-24', '2026-12-25']) {
+    assert.equal(byDate.get(date).skipped, true, `${date} should be missed`)
+    assert.equal(byDate.get(date).skipKind, 'missed')
+    assert.equal(typeof byDate.get(date).skippedAt, 'string')
+  }
+  assert.equal(byDate.get('2026-12-26').skipped, false)
+  assert.equal(byDate.get('2026-12-26').done, false)
+  // A one-off task is never auto-skipped; it stays overdue for the user to handle.
+  const past = state.tasks.find((task) => task.id === oneOff.task.id)
+  assert.equal(past.skipped, false)
+  assert.equal(past.done, false)
+
+  // Completing a missed occurrence counts as a late make-up and clears the skip.
+  const late = await service.setDone(byDate.get('2026-12-25').id, true)
+  assert.equal(late.task.done, true)
+  assert.equal(late.task.skipped, false)
+  assert.equal(late.task.skipKind, null)
+})
+
+test('rescheduling records original date and deferred count, and re-homes across weeks', async (t) => {
+  const { service } = await makeService(t)
+  const weekly = await service.createTask({ kind: 'weekly', title: '本周', weekStart: '2026-12-21' })
+  const task = await service.createTask({
+    title: '写报告',
+    date: '2026-12-23',
+    parentId: weekly.task.id,
+  })
+
+  const moved = await service.rescheduleTask(task.task.id, { date: '2026-12-24' })
+  assert.equal(moved.task.date, '2026-12-24')
+  assert.equal(moved.task.originalDate, '2026-12-23')
+  assert.equal(moved.task.deferredCount, 1)
+  assert.equal(moved.task.parentId, weekly.task.id)
+
+  const movedAgain = await service.rescheduleTask(task.task.id, { date: '2026-12-25' })
+  assert.equal(movedAgain.task.originalDate, '2026-12-23')
+  assert.equal(movedAgain.task.deferredCount, 2)
+
+  // A weekly goal for the new week adopts the moved task.
+  const followingWeek = await service.createTask({
+    kind: 'weekly',
+    title: '下周',
+    weekStart: '2026-12-28',
+  })
+  const adopted = await service.rescheduleTask(task.task.id, { date: '2026-12-29' })
+  assert.equal(adopted.task.parentId, followingWeek.task.id)
+  assert.equal(adopted.task.date, '2026-12-29')
+
+  // Without a matching goal the task is detached instead of breaking its old parent.
+  const second = await service.createTask({
+    title: '整理资料',
+    date: '2026-12-29',
+    parentId: followingWeek.task.id,
+  })
+  const detached = await service.rescheduleTask(second.task.id, { date: '2027-01-05' })
+  assert.equal(detached.task.parentId, null)
+  const state = await service.getState()
+  const oldGoal = state.tasks.find((item) => item.id === followingWeek.task.id)
+  assert.equal(oldGoal.done, false)
+  assert.equal(state.tasks.find((item) => item.id === second.task.id).parentId, null)
+  assert.equal(state.tasks.find((item) => item.id === task.task.id).parentId, followingWeek.task.id)
+
+  await service.setDone(task.task.id, true)
+  await expectCode(service.rescheduleTask(task.task.id, { date: '2026-12-30' }), 'invalid')
+})
+
+test('sequential goals enforce step order and shift the chain together', async (t) => {
+  const { service } = await makeService(t)
+  const weekly = await service.createTask({
+    kind: 'weekly',
+    title: '论文',
+    weekStart: '2026-12-21',
+    sequential: true,
+  })
+  const first = await service.createTask({ title: '选题', date: '2026-12-23', parentId: weekly.task.id })
+  const second = await service.createTask({ title: '查资料', date: '2026-12-24', parentId: weekly.task.id })
+  const third = await service.createTask({ title: '写提纲', date: '2026-12-25', parentId: weekly.task.id })
+
+  let state = await service.getState()
+  let byId = new Map(state.tasks.map((item) => [item.id, item]))
+  assert.deepEqual(
+    [first.task.id, second.task.id, third.task.id].map((id) => byId.get(id).order),
+    [1, 2, 3],
+  )
+
+  // Later steps stay locked until the previous step is done or skipped.
+  await expectCode(service.setDone(second.task.id, true), 'blocked')
+  await expectCode(service.setDone(third.task.id, true), 'blocked')
+  await service.setDone(first.task.id, true)
+  await expectCode(service.setDone(third.task.id, true), 'blocked')
+
+  // Skip the overdue second step: this unlocks the third immediately.
+  const skipped = await service.skipTask(second.task.id)
+  assert.equal(skipped.task.skipped, true)
+  assert.deepEqual(skipped.skippedIds, [second.task.id])
+  await service.setDone(third.task.id, true)
+  state = await service.getState()
+  const goal = state.tasks.find((item) => item.id === weekly.task.id)
+  assert.equal(goal.done, true, 'all active steps are done, so the sequential goal completes')
+  byId = new Map(state.tasks.map((item) => [item.id, item]))
+  assert.equal(byId.get(second.task.id).skipped, true)
+
+  // A fresh sequential goal: shifting the overdue first step moves the whole chain.
+  const chain = await service.createTask({
+    kind: 'weekly',
+    title: '毕设',
+    weekStart: '2026-12-21',
+    sequential: true,
+  })
+  const step1 = await service.createTask({ title: '第一步', date: '2026-12-23', parentId: chain.task.id })
+  const step2 = await service.createTask({ title: '第二步', date: '2026-12-24', parentId: chain.task.id })
+  const step3 = await service.createTask({ title: '第三步', date: '2026-12-25', parentId: chain.task.id })
+  const shifted = await service.rescheduleTask(step1.task.id, { date: '2026-12-25', shiftChain: true })
+  assert.deepEqual(shifted.shifted, [step2.task.id, step3.task.id])
+  state = await service.getState()
+  byId = new Map(state.tasks.map((item) => [item.id, item]))
+  assert.equal(byId.get(step1.task.id).date, '2026-12-25')
+  assert.equal(byId.get(step2.task.id).date, '2026-12-26')
+  assert.equal(byId.get(step3.task.id).date, '2026-12-27')
+  assert.ok([step1, step2, step3].every((step) => byId.get(step.task.id).parentId === chain.task.id))
+  assert.equal(byId.get(step1.task.id).deferredCount, 1)
+
+  // Shifting further than the week can hold re-homes or detaches the later steps.
+  const beyond = await service.rescheduleTask(step1.task.id, { date: '2026-12-26', shiftChain: true })
+  assert.deepEqual(beyond.shifted, [step2.task.id, step3.task.id])
+  state = await service.getState()
+  byId = new Map(state.tasks.map((item) => [item.id, item]))
+  assert.equal(byId.get(step2.task.id).date, '2026-12-27')
+  assert.equal(byId.get(step3.task.id).date, '2026-12-28')
+  assert.equal(byId.get(step3.task.id).parentId, null, 'a step pushed outside the week detaches')
+})
+
+test('turning a goal sequential orders existing children and skipping a goal stops recurrence', async (t) => {
+  const { service } = await makeService(t)
+  const weekly = await service.createTask({ kind: 'weekly', title: '本周目标', weekStart: '2026-12-21' })
+  const later = await service.createTask({ title: '后做', date: '2026-12-25', parentId: weekly.task.id })
+  const earlier = await service.createTask({ title: '先做', date: '2026-12-23', parentId: weekly.task.id })
+  const updated = await service.updateTask(weekly.task.id, { sequential: true })
+  assert.equal(updated.task.sequential, true)
+  let state = await service.getState()
+  const byId = new Map(state.tasks.map((item) => [item.id, item]))
+  assert.equal(byId.get(earlier.task.id).order, 1)
+  assert.equal(byId.get(later.task.id).order, 2)
+  await expectCode(service.setDone(later.task.id, true), 'blocked')
+  await service.setDone(earlier.task.id, true)
+  await service.setDone(later.task.id, true)
+  state = await service.getState()
+  assert.equal(state.tasks.find((item) => item.id === weekly.task.id).done, true)
+
+  const dropGoal = await service.createTask({
+    kind: 'weekly',
+    title: '要放弃的周目标',
+    weekStart: '2026-12-21',
+    sequential: true,
+  })
+  const recurring = await service.createTask({
+    title: '每天背单词',
+    date: '2026-12-24',
+    parentId: dropGoal.task.id,
+    recurrence: 'long-daily',
+  })
+  const dropped = await service.skipTask(dropGoal.task.id)
+  assert.ok(dropped.skippedIds.includes(dropGoal.task.id))
+  assert.ok(dropped.skippedIds.includes(recurring.task.id))
+  state = await service.getState()
+  const goal = state.tasks.find((item) => item.id === dropGoal.task.id)
+  const child = state.tasks.find((item) => item.id === recurring.task.id)
+  assert.equal(goal.skipped, true)
+  assert.equal(child.skipped, true)
+  assert.equal(child.skipKind, 'dropped')
+  assert.equal(child.seriesId, null)
+  assert.equal(state.recurrences.some((item) => item.id === recurring.task.seriesId), false)
+  service.now = () => new Date('2026-12-27T04:00:00.000Z')
+  state = await service.getState()
+  assert.equal(state.tasks.some((task) => task.parentId === dropGoal.task.id && task.date === '2026-12-27'), false)
+})

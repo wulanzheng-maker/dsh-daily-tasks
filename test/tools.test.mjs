@@ -25,6 +25,9 @@ test('agent tools create, list, update, complete, and delete linked tasks with t
     'daily_tasks_create',
     'daily_tasks_delete',
     'daily_tasks_list',
+    'daily_tasks_reschedule',
+    'daily_tasks_restore',
+    'daily_tasks_skip',
     'daily_tasks_update',
   ])
 
@@ -222,9 +225,13 @@ test('agent tools expose long-term recurrence modes and month-aware listing', as
   assert.equal(monthListing.monthly.length, 1)
   const monthDaily = monthListing.monthly[0].children.filter((child) => child.kind === 'daily')
   assert.ok(monthDaily.length >= 2, 'month counts the materialised daily occurrences')
+  const activeMonthDaily = monthDaily.filter((child) => !child.skipped)
+  // The missed 12-28 occurrence is skipped and no longer counts toward progress.
+  assert.equal(activeMonthDaily.length, 1)
+  assert.equal(monthDaily.length - activeMonthDaily.length, 1)
   // The standalone weekly goal has no daily tasks yet, so it counts as one;
-  // the materialised daily occurrences count one each.
-  assert.equal(monthListing.monthly[0].progress.total, monthDaily.length + 1)
+  // each active materialised daily occurrence counts one.
+  assert.equal(monthListing.monthly[0].progress.total, activeMonthDaily.length + 1)
   const monthWeek = monthListing.monthly[0].children.find((child) => child.kind === 'weekly')
   assert.ok(monthWeek, 'month should list its weekly subgoals')
   assert.equal(monthWeek.parentId, monthly.task.id)
@@ -286,4 +293,92 @@ test('monthly goal lists several weekly children sorted by week start', async (t
   const rendered = tools.daily_tasks_list.output.render({}, listing)[0].text
   assert.doesNotMatch(rendered, /操作失败/)
   assert.match(rendered, /本周目标/)
+})
+
+test('daily_tasks_list surfaces overdue tasks and reschedule/skip/restore fix them', async (t) => {
+  const { tools, service } = await makeTools(t)
+  const overdue = await tools.daily_tasks_create.execute({ title: '过期任务', date: '2026-12-22' })
+  const recurring = await tools.daily_tasks_create.execute({
+    title: '每天跑步',
+    date: '2026-12-24',
+    recurrence: 'long-daily',
+  })
+
+  service.now = () => new Date('2026-12-25T04:00:00.000Z')
+  const listing = await tools.daily_tasks_list.execute({ date: '2026-12-25' })
+  assert.equal(listing.ok, true)
+  assert.deepEqual(listing.overdue.map((task) => task.id), [overdue.task.id])
+  assert.match(tools.daily_tasks_list.output.render({}, listing)[0].text, /逾期待处理/)
+
+  const yesterday = await tools.daily_tasks_list.execute({ date: '2026-12-24' })
+  const missed = yesterday.daily.find((task) => task.id === recurring.task.id)
+  assert.equal(missed.skipped, true)
+  assert.equal(missed.skipKind, 'missed')
+
+  const moved = await tools.daily_tasks_reschedule.execute({ id: overdue.task.id, date: '2026-12-25' })
+  assert.equal(moved.ok, true)
+  assert.equal(moved.task.date, '2026-12-25')
+  assert.equal(moved.task.originalDate, '2026-12-22')
+  assert.equal(moved.task.deferredCount, 1)
+  assert.match(tools.daily_tasks_reschedule.output.render({}, moved)[0].text, /已顺延/)
+  const after = await tools.daily_tasks_list.execute({ date: '2026-12-25' })
+  assert.equal(after.overdue.length, 0)
+  assert.ok(after.daily.some((task) => task.id === overdue.task.id))
+
+  const skipped = await tools.daily_tasks_skip.execute({ id: overdue.task.id })
+  assert.equal(skipped.ok, true)
+  assert.equal(skipped.task.skipped, true)
+  assert.equal(skipped.task.skipKind, 'dropped')
+  assert.match(tools.daily_tasks_skip.output.render({}, skipped)[0].text, /已跳过/)
+  const restored = await tools.daily_tasks_restore.execute({ id: overdue.task.id })
+  assert.equal(restored.ok, true)
+  assert.equal(restored.task.skipped, undefined)
+  assert.match(tools.daily_tasks_restore.output.render({}, restored)[0].text, /已恢复/)
+})
+
+test('sequential weekly goals expose order, block later steps, and shift the chain', async (t) => {
+  const { tools } = await makeTools(t)
+  const weekly = await tools.daily_tasks_create.execute({
+    kind: 'weekly',
+    title: '顺序周目标',
+    date: '2026-12-24',
+    sequential: true,
+  })
+  assert.equal(weekly.ok, true)
+  assert.equal(weekly.task.sequential, true)
+  const step1 = await tools.daily_tasks_create.execute({ title: '第一步', date: '2026-12-23', parentId: weekly.task.id })
+  const step2 = await tools.daily_tasks_create.execute({ title: '第二步', date: '2026-12-24', parentId: weekly.task.id })
+  const step3 = await tools.daily_tasks_create.execute({ title: '第三步', date: '2026-12-25', parentId: weekly.task.id })
+  assert.deepEqual([step1.task.order, step2.task.order, step3.task.order], [1, 2, 3])
+
+  const listing = await tools.daily_tasks_list.execute({ date: '2026-12-24' })
+  const weekGoal = listing.weekly.find((goal) => goal.id === weekly.task.id)
+  assert.equal(weekGoal.sequential, true)
+  assert.deepEqual(weekGoal.children.map((child) => child.order), [1, 2, 3])
+  assert.equal(weekGoal.children[0].blocked, undefined)
+  assert.equal(weekGoal.children[1].blocked, true)
+  assert.equal(weekGoal.children[2].blocked, true)
+  assert.ok(listing.overdue.some((task) => task.id === step1.task.id))
+
+  const tooEarly = await tools.daily_tasks_complete.execute({ id: step2.task.id })
+  assert.equal(tooEarly.ok, false)
+  assert.match(tooEarly.error, /上一步/)
+
+  const shifted = await tools.daily_tasks_reschedule.execute({
+    id: step1.task.id,
+    date: '2026-12-24',
+    shiftChain: true,
+  })
+  assert.equal(shifted.ok, true)
+  assert.deepEqual(shifted.shifted.map((task) => task.date), ['2026-12-25', '2026-12-26'])
+  assert.match(tools.daily_tasks_reschedule.output.render({}, shifted)[0].text, /同步顺延后续 2 步/)
+
+  assert.equal((await tools.daily_tasks_complete.execute({ id: step1.task.id })).ok, true)
+  const skipped = await tools.daily_tasks_skip.execute({ id: step2.task.id })
+  assert.equal(skipped.ok, true)
+  assert.equal((await tools.daily_tasks_complete.execute({ id: step3.task.id })).ok, true)
+  const doneListing = await tools.daily_tasks_list.execute({ date: '2026-12-24' })
+  const doneWeek = doneListing.weekly.find((goal) => goal.id === weekly.task.id)
+  assert.equal(doneWeek.done, true)
+  assert.deepEqual(doneWeek.progress, { done: 2, total: 2 })
 })

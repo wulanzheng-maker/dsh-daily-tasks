@@ -4,7 +4,7 @@
 
 - 三种节奏：**今天 / 本周 / 本月**，共用一份本地数据 `~/.dsh/daily-tasks/plan.json`，无账号同步、无外网请求或遥测。
 - 进度由真实的每日任务汇总，颜色随时间自动更新；循环任务与可用时段容量都按本地时间计算。
-- DSH 注册 5 个 `daily_tasks_*` Agent 工具；Codex 还提供左侧栏入口、图形界面 MCP App 和可用时段工具，图形界面与 Agent 可以同时操作同一份数据。
+- 注册 8 个 `daily_tasks_*` Agent 工具（含顺延、跳过、恢复），界面上所有会改数据的操作都能交给 Agent 完成；Codex 还提供左侧栏入口、图形界面 MCP App 和可用时段工具，图形界面与 Agent 可以同时操作同一份数据。
 
 ## 界面预览
 
@@ -89,6 +89,13 @@ Codex 侧默认复用 `~/.dsh/daily-tasks/plan.json`，与 DSH 读取同一份�
 
 数据保存在 `~/.dsh/daily-tasks/plan.json`，DSH 和 Codex 都只与本机进程通信，不使用外网。
 
+## 逾期、顺延与顺序子任务
+
+- **逾期待处理**：今天页顶部会列出过去日期还没完成的一次性任务。每条可以「顺延到今天」「改期到任意日期」或「放弃」；当天时间段已过仍未完成的任务也会在任务行下方出现「顺延到明天 / 放弃」。顺延会保留原定日期 `originalDate` 并累加 `deferredCount`，不会静默抹掉逾期记录。
+- **循环任务漏做**：循环任务的某天实例过了当天仍未完成，会自动标记为「漏做」（`skipped` + `skipKind: missed`），不再算逾期、也不计入目标进度，下一天照常生成新实例；仍然可以事后勾选补做（会自动取消跳过）。一次性任务不会自动跳过，始终留在逾期里等用户处理。
+- **放弃 / 恢复**：任何未完成的每日任务都可以放弃（`skipped` + `skipKind: dropped`），保留记录但不计入进度和逾期，可随时恢复；放弃周 / 月目标会同时跳过它未完成的子任务并停止它们的循环。
+- **顺序周目标**：周目标卡片上的「按顺序执行」开关会把子任务按顺序编号（已有子任务按日期顺序编号）。只有当前步骤可以完成，后面的步骤显示「等待上一步」且不会被标红；当前步骤逾期时卡片里出现「只顺延这步 / 顺延整条链 / 跳过这步」。整链顺延按相同天数平移后面所有未完成步骤，超出本周时会自动改挂到覆盖新日期的周 / 月目标或脱离为独立任务。周目标进度不计入跳过的步骤，所有有效步骤完成才自动完成。
+
 ## 数据与边界
 
 - 状态只有一份 JSON 文档，写入时先写同目录临时文件再重命名，避免半截文件。
@@ -99,14 +106,14 @@ Codex 侧默认复用 `~/.dsh/daily-tasks/plan.json`，与 DSH 读取同一份�
 
 ## Agent 工具
 
-DSH 和 Codex 都注册了 `daily_tasks_list`、`daily_tasks_create`、`daily_tasks_update`、`daily_tasks_complete`、`daily_tasks_delete`，覆盖任务和目标的增删改查。Codex 还注册了：
+DSH 和 Codex 都注册了 `daily_tasks_list`、`daily_tasks_create`、`daily_tasks_update`、`daily_tasks_complete`、`daily_tasks_reschedule`、`daily_tasks_skip`、`daily_tasks_restore`、`daily_tasks_delete`，覆盖任务和目标的增删改查、顺延 / 改期、跳过 / 恢复，以及顺序周目标的按顺序完成。Codex 还注册了：
 
 - `daily_tasks_open`：打开左侧栏对应的日常任务图形界面，同时承担 `global` entrypoint。
 - `daily_tasks_set_capacity`：设置工作日 / 周末可用时段。
 - `daily_tasks_ui_state`、`daily_tasks_ui_action`：仅供图形界面 iframe 通过 MCP Apps bridge 调用，保证界面操作与 Agent 工具使用同一套校验和持久化逻辑。
 
-- **覆盖能力**：新建（独立每日任务、周 / 月目标、带日期的子任务）、改标题、设置 / 修改 / 清除每日任务时间段、设置 / 修改 / 清除循环、关联 / 解除周目标所属的月目标、完成 / 重新打开、删除。循环参数接受 `none / workdays / daily / long-workdays / long-daily`。
-- **返回与约束**：`daily_tasks_list` 返回每日任务的 `startTime` / `endTime` / `recurrence`，以及周 / 月目标的 `progress` 和 `children`；月目标的 `children` 会包含挂进来的周目标及其进度。创建子任务时由 Host 校验日期是否在周 / 月目标范围内；周目标可以 `parentId` 关联到有重叠日期的月目标，`daily_tasks_update` 传 `parentId: null` 可取消归属。删除周 / 月目标会同时删除它的子任务，所以工具说明要求先确认标题和 id。
+- **覆盖能力**：新建（独立每日任务、周 / 月目标、带日期的子任务）、改标题、设置 / 修改 / 清除每日任务时间段、设置 / 修改 / 清除循环、关联 / 解除周目标所属的月目标、顺延 / 改期（可整链顺延）、跳过 / 恢复（含放弃目标）、开启 / 关闭顺序执行、完成 / 重新打开、删除。循环参数接受 `none / workdays / daily / long-workdays / long-daily`。
+- **返回与约束**：`daily_tasks_list` 返回每日任务的 `startTime` / `endTime` / `recurrence`、`skipped` / `skipKind`、`blocked`、`order` / `originalDate` / `deferredCount`，以及 `overdue` 数组、周 / 月目标的 `progress`、`sequential` 和 `children`；月目标的 `children` 会包含挂进来的周目标及其进度。`daily_tasks_reschedule` 支持 `shiftChain: true` 顺延整条顺序链；`daily_tasks_skip` 支持跳过任务或整个目标；`daily_tasks_restore` 恢复被跳过的每日任务；顺序目标中提前完成后面的步骤会返回 `blocked` 错误。创建子任务时由 Host 校验日期是否在周 / 月目标范围内；周目标可以 `parentId` 关联到有重叠日期的月目标，`daily_tasks_update` 传 `parentId: null` 可取消归属；`sequential: true` 可开启按顺序执行。删除周 / 月目标会同时删除它的子任务，所以工具说明要求先确认标题和 id。
 
 ## 本地验证
 
