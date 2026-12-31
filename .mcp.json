@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "daily-tasks": {
+      "title": "日常任务",
+      "description": "管理每日任务、周目标和月目标，并在 Codex 中打开图形界面。",
+      "icons": [
+        {
+          "src": "./assets/sidebar.svg",
+          "mimeType": "image/svg+xml",
+          "sizes": ["20x20"]
+        }
+      ],
+      "cwd": ".",
+      "command": "node",
+      "args": ["./codex/dist/server.mjs"],
+      "env_vars": ["DAILY_TASKS_DATA_DIR", "DSH_HOME"],
+      "startup_timeout_sec": 20
+    }
+  }
+}

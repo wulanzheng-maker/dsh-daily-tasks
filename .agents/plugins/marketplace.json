@@ -1,0 +1,23 @@
+{
+  "name": "dsh-daily-tasks",
+  "interface": {
+    "displayName": "日常任务"
+  },
+  "plugins": [
+    {
+      "name": "dsh-daily-tasks",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity",
+      "interface": {
+        "displayName": "日常任务"
+      }
+    }
+  ]
+}

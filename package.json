@@ -18,13 +18,28 @@
     "index.js",
     "client.js",
     "lib",
+    "codex",
+    ".codex-plugin",
+    ".mcp.json",
+    "skills",
+    "assets/icon.png",
+    "assets/sidebar.svg",
+    "assets/screenshot-*.png",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
     "README.md"
   ],
   "scripts": {
+    "build:codex": "node scripts/build-codex.mjs",
     "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "esbuild": "^0.28.2",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
   },
   "dsh": {
     "bundle": {
@@ -36,5 +51,5 @@
     }
   },
   "repository": { "type": "git", "url": "https://github.com/wulanzheng-maker/dsh-daily-tasks.git" },
-  "keywords": ["dsh-plugin", "deepseek-harness"]
+  "keywords": ["dsh-plugin", "deepseek-harness", "codex-plugin", "mcp-app", "mcp-server"]
 }

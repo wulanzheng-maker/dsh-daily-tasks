@@ -1,10 +1,10 @@
 # 日常任务（dsh-daily-tasks）
 
-一个纯本地的 DSH 任务清单插件，把「月目标 → 周目标 → 每日任务」拆到同一页里管理；也可以跳过周目标，直接从月目标拆每日任务。
+一个纯本地的 DSH / Codex 双平台任务清单插件，把「月目标 → 周目标 → 每日任务」拆到同一页里管理；也可以跳过周目标，直接从月目标拆每日任务。DSH 和 Codex 共用同一套任务服务、同一份本地数据和同一组 Agent 工具。
 
 - 三种节奏：**今天 / 本周 / 本月**，共用一份本地数据 `~/.dsh/daily-tasks/plan.json`，无账号同步、无外网请求或遥测。
 - 进度由真实的每日任务汇总，颜色随时间自动更新；循环任务与可用时段容量都按本地时间计算。
-- 注册 5 个 `daily_tasks_*` Agent 工具，界面上所有会改数据的操作都能交给 Agent 完成。
+- DSH 注册 5 个 `daily_tasks_*` Agent 工具；Codex 还提供左侧栏入口、图形界面 MCP App 和可用时段工具，图形界面与 Agent 可以同时操作同一份数据。
 
 ## 界面预览
 
@@ -22,6 +22,8 @@
 
 ## 安装
 
+### DSH
+
 三种方式任选其一（要求 `engines.dsh: >=0.3.0-rc.3 <0.4.0-0`）：
 
 1. 在 DSH 插件市场搜索 `dsh-daily-tasks` 直接安装。
@@ -29,6 +31,28 @@
 3. 让 DSH 里的 Agent 执行 `install_bundle` 安装 `@wulanzheng-maker/dsh-daily-tasks`。
 
 装好后点 DSH 左侧栏的 **日常任务** 即可打开。
+
+### Codex
+
+要求 Codex Desktop 支持插件与 MCP Apps 的 `global` entrypoint。仓库已包含构建好的 `codex/dist/`，把当前仓库作为本地插件市场加入 Codex 并安装：
+
+```powershell
+codex plugin marketplace add .
+codex plugin add dsh-daily-tasks@dsh-daily-tasks
+```
+
+合并到远端默认分支后，也可以直接从 Git 仓库安装：
+
+```powershell
+codex plugin marketplace add https://github.com/wulanzheng-maker/dsh-daily-tasks
+codex plugin add dsh-daily-tasks@dsh-daily-tasks
+```
+
+安装后重启 Codex 或新开会话，左侧主导航会出现 **日常任务**。点击即可打开与 DSH 相同的图形界面；聊天中的 Agent 也可以调用 `daily_tasks_*` 工具完成同样的操作。界面右下角的 **交给 Agent** 按钮会把当前任务快照发送到 Codex 当前会话，让 Agent 继续规划或拆解。若左侧栏没有立即出现，先确认插件列表里已经是 installed / enabled。
+
+Codex 侧默认复用 `~/.dsh/daily-tasks/plan.json`，与 DSH 读取同一份任务数据；需要独立数据目录时设置环境变量 `DAILY_TASKS_DATA_DIR`，或设置 `DSH_HOME` 改变 `~/.dsh` 的位置。
+
+修改 `codex/`、`lib/` 或 `client.js` 后，开发环境需要先运行 `npm install` 和 `npm run build:codex` 重新生成 `codex/dist/`。
 
 ## 三种节奏与层级
 
@@ -63,7 +87,7 @@
 
 顶部三个页签切换今天、本周、本月；日期两侧的箭头用来翻到前一天 / 前一周 / 前一月。今天页面的新增框可以直接关联到当前周 / 当前月的进行中目标。周 / 本月页面的目标卡片下有日期和「拆解」输入框，日期不能超出目标所属的周或月；周目标卡片里还有「所属月目标」下拉框，用来把它挂进月目标。
 
-数据保存在 `~/.dsh/daily-tasks/plan.json`，只和本机 DSH Host 通信。
+数据保存在 `~/.dsh/daily-tasks/plan.json`，DSH 和 Codex 都只与本机进程通信，不使用外网。
 
 ## 数据与边界
 
@@ -75,7 +99,11 @@
 
 ## Agent 工具
 
-插件注册了 `daily_tasks_list`、`daily_tasks_create`、`daily_tasks_update`、`daily_tasks_complete`、`daily_tasks_delete`，覆盖界面上所有会改数据的操作。
+DSH 和 Codex 都注册了 `daily_tasks_list`、`daily_tasks_create`、`daily_tasks_update`、`daily_tasks_complete`、`daily_tasks_delete`，覆盖任务和目标的增删改查。Codex 还注册了：
+
+- `daily_tasks_open`：打开左侧栏对应的日常任务图形界面，同时承担 `global` entrypoint。
+- `daily_tasks_set_capacity`：设置工作日 / 周末可用时段。
+- `daily_tasks_ui_state`、`daily_tasks_ui_action`：仅供图形界面 iframe 通过 MCP Apps bridge 调用，保证界面操作与 Agent 工具使用同一套校验和持久化逻辑。
 
 - **覆盖能力**：新建（独立每日任务、周 / 月目标、带日期的子任务）、改标题、设置 / 修改 / 清除每日任务时间段、设置 / 修改 / 清除循环、关联 / 解除周目标所属的月目标、完成 / 重新打开、删除。循环参数接受 `none / workdays / daily / long-workdays / long-daily`。
 - **返回与约束**：`daily_tasks_list` 返回每日任务的 `startTime` / `endTime` / `recurrence`，以及周 / 月目标的 `progress` 和 `children`；月目标的 `children` 会包含挂进来的周目标及其进度。创建子任务时由 Host 校验日期是否在周 / 月目标范围内；周目标可以 `parentId` 关联到有重叠日期的月目标，`daily_tasks_update` 传 `parentId: null` 可取消归属。删除周 / 月目标会同时删除它的子任务，所以工具说明要求先确认标题和 id。
@@ -83,5 +111,9 @@
 ## 本地验证
 
 ```powershell
-node --test test
+npm install
+npm run build:codex
+npm test
 ```
+
+Codex 相关测试覆盖插件清单、`.mcp.json`、全局 entrypoint 元数据、UI 资源读取，以及 stdio MCP 服务的工具调用。修改 `codex/`、`lib/` 或 `client.js` 后需要重新运行 `npm run build:codex` 更新 `codex/dist/`。

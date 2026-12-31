@@ -1,0 +1,48 @@
+{
+  "name": "dsh-daily-tasks",
+  "version": "0.5.3",
+  "description": "把周目标、月目标拆成每天能完成的小任务。",
+  "author": {
+    "name": "wulanzheng-maker"
+  },
+  "homepage": "https://github.com/wulanzheng-maker/dsh-daily-tasks",
+  "repository": "https://github.com/wulanzheng-maker/dsh-daily-tasks",
+  "license": "MIT",
+  "keywords": [
+    "daily",
+    "tasks",
+    "todo",
+    "planner",
+    "goals",
+    "calendar",
+    "productivity"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "日常任务",
+    "shortDescription": "把周目标、月目标拆成每天能完成的小任务",
+    "longDescription": "在 Codex 左侧栏打开日常任务，把月目标、周目标和每日任务放在同一页管理。图形界面与智能体共用同一份本地数据，支持循环任务、可用时段、任务日历和进度统计。",
+    "developerName": "wulanzheng-maker",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/wulanzheng-maker/dsh-daily-tasks",
+    "composerIcon": "./icon.svg",
+    "logo": "./assets/icon.png",
+    "defaultPrompt": [
+      "查看今天有什么日常任务",
+      "把本周目标拆成每天的小任务",
+      "看看本月目标和任务日历"
+    ],
+    "brandColor": "#2563EB",
+    "screenshots": [
+      "./assets/screenshot-1.png",
+      "./assets/screenshot-2.png",
+      "./assets/screenshot-3.png"
+    ]
+  }
+}
