@@ -17278,11 +17278,17 @@ function cleanTimeRange(startValue, endValue) {
   return { startTime, endTime };
 }
 var RECURRENCE_MODES = ["none", "workdays", "daily", "long-workdays", "long-daily"];
+var SKIP_KINDS = ["missed", "dropped"];
 function cleanRecurrence(value) {
   if (value === void 0 || value === null || value === "") return "none";
   if (!RECURRENCE_MODES.includes(value)) {
     throw new TaskError("invalid", "\u5FAA\u73AF\u65B9\u5F0F\u53EA\u80FD\u662F none\u3001workdays\u3001daily\u3001long-workdays \u6216 long-daily");
   }
+  return value;
+}
+function cleanSequential(value) {
+  if (value === void 0 || value === null) return false;
+  if (typeof value !== "boolean") throw new TaskError("invalid", "sequential \u5FC5\u987B\u662F true \u6216 false");
   return value;
 }
 var DEFAULT_CAPACITY_WINDOWS = {
@@ -17365,6 +17371,80 @@ function recurrenceKey(schedule) {
 function weekOverlapsMonth(weekStart, month) {
   return monthOf(weekStart) === month || monthOf(addDays(weekStart, 6)) === month;
 }
+function dayDiff(fromDate, toDate) {
+  const from = parseDateParts(fromDate);
+  const to = parseDateParts(toDate);
+  if (from === null || to === null) throw new TaskError("invalid", "\u65E5\u671F\u5E94\u4E3A YYYY-MM-DD");
+  return Math.round((Date.UTC(to.year, to.month - 1, to.day) - Date.UTC(from.year, from.month - 1, from.day)) / 864e5);
+}
+function chainCompare(a, b) {
+  return (a.order ?? 0) - (b.order ?? 0) || String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")) || String(a.id).localeCompare(String(b.id));
+}
+function goalDailyChildren(state, goalId) {
+  return state.tasks.filter((item) => item.kind === "daily" && item.parentId === goalId);
+}
+function nextOrderFor(state, goalId) {
+  let max = 0;
+  for (const child of goalDailyChildren(state, goalId)) {
+    if (typeof child.order === "number" && child.order > max) max = child.order;
+  }
+  return max + 1;
+}
+function allocateOrder(state, parentId) {
+  if (parentId === null || parentId === void 0) return null;
+  const parent = state.tasks.find((item) => item.id === parentId);
+  if (parent === void 0 || parent.kind === "daily" || parent.sequential !== true) return null;
+  return nextOrderFor(state, parentId);
+}
+function assignSequentialOrders(state, goalId) {
+  const children = goalDailyChildren(state, goalId).slice().sort((a, b) => String(a.date ?? "").localeCompare(String(b.date ?? "")) || String(a.startTime ?? "").localeCompare(String(b.startTime ?? "")) || String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")) || String(a.id).localeCompare(String(b.id)));
+  children.forEach((child, index) => {
+    child.order = index + 1;
+  });
+}
+function blockingStep(state, task) {
+  if (task.kind !== "daily" || task.parentId === null || task.done || task.skipped) return void 0;
+  const parent = state.tasks.find((item) => item.id === task.parentId);
+  if (parent === void 0 || parent.kind === "daily" || parent.sequential !== true || parent.skipped) return void 0;
+  return goalDailyChildren(state, parent.id).filter((item) => item.id !== task.id && !item.done && !item.skipped && chainCompare(item, task) < 0).sort(chainCompare)[0];
+}
+function resolveParentForDate(state, task, date3) {
+  if (task.parentId === null || task.parentId === void 0) return null;
+  const current = state.tasks.find((item) => item.id === task.parentId);
+  if (current === void 0 || current.kind === "daily" || current.skipped) return null;
+  if (current.kind === "weekly") {
+    if (isDateInWeek(date3, current.weekStart)) return current.id;
+    const weekStart = startOfWeek(date3);
+    const candidates = state.tasks.filter((item) => item.kind === "weekly" && !item.skipped && item.weekStart === weekStart);
+    if (candidates.length > 0) {
+      const preferred = current.parentId === null ? candidates.find((item) => item.parentId === null) : candidates.find((item) => item.parentId === current.parentId);
+      return (preferred ?? candidates[0]).id;
+    }
+    if (current.parentId !== null) {
+      const monthly2 = state.tasks.find((item) => item.id === current.parentId);
+      if (monthly2 !== void 0 && monthly2.kind === "monthly" && !monthly2.skipped && isDateInMonth(date3, monthly2.month)) {
+        return monthly2.id;
+      }
+    }
+    return null;
+  }
+  if (isDateInMonth(date3, current.month)) return current.id;
+  const monthly = state.tasks.filter((item) => item.kind === "monthly" && !item.skipped && item.month === monthOf(date3));
+  return monthly.length > 0 ? monthly[0].id : null;
+}
+function markSkipped(task, kind, stamp) {
+  task.skipped = true;
+  task.skipKind = kind;
+  task.skippedAt = stamp;
+  task.updatedAt = stamp;
+}
+function clearSkipped(task) {
+  if (task.skipped) {
+    task.skipped = false;
+    task.skipKind = null;
+    task.skippedAt = null;
+  }
+}
 function cleanId(value) {
   if (typeof value !== "string" || value.trim() === "") {
     throw new TaskError("invalid", "\u7F3A\u5C11\u4EFB\u52A1 id");
@@ -17443,6 +17523,15 @@ function ensureStateShape(raw) {
     if (task.note !== void 0 && typeof task.note !== "string") {
       throw new TaskError("corrupt", `${where}\u7684 note \u65E0\u6548`);
     }
+    if (task.skipped !== void 0 && typeof task.skipped !== "boolean") {
+      throw new TaskError("corrupt", `${where}\u7684 skipped \u65E0\u6548`);
+    }
+    if (task.skipKind !== void 0 && task.skipKind !== null && !SKIP_KINDS.includes(task.skipKind)) {
+      throw new TaskError("corrupt", `${where}\u7684 skipKind \u65E0\u6548`);
+    }
+    if (task.skippedAt !== void 0 && task.skippedAt !== null && typeof task.skippedAt !== "string") {
+      throw new TaskError("corrupt", `${where}\u7684 skippedAt \u65E0\u6548`);
+    }
     if (task.kind === "daily") {
       if (!isDateKey(task.date)) throw new TaskError("corrupt", `${where}\u7684\u65E5\u671F\u65E0\u6548`);
       if (task.parentId !== null && task.parentId !== void 0 && typeof task.parentId !== "string") {
@@ -17462,12 +17551,24 @@ function ensureStateShape(raw) {
       }
       task.startTime = range.startTime;
       task.endTime = range.endTime;
+      if (task.originalDate !== void 0 && task.originalDate !== null && !isDateKey(task.originalDate)) {
+        throw new TaskError("corrupt", `${where}\u7684 originalDate \u65E0\u6548`);
+      }
+      if (task.deferredCount !== void 0 && task.deferredCount !== null && (!Number.isInteger(task.deferredCount) || task.deferredCount < 0)) {
+        throw new TaskError("corrupt", `${where}\u7684 deferredCount \u65E0\u6548`);
+      }
+      if (task.order !== void 0 && task.order !== null && (typeof task.order !== "number" || !Number.isFinite(task.order))) {
+        throw new TaskError("corrupt", `${where}\u7684 order \u65E0\u6548`);
+      }
     } else {
       if (task.startTime != null || task.endTime != null) {
         throw new TaskError("corrupt", `${where}\u4E0D\u662F\u6BCF\u65E5\u4EFB\u52A1\uFF0C\u4E0D\u80FD\u5E26\u65F6\u95F4\u6BB5`);
       }
       if (task.seriesId != null) {
         throw new TaskError("corrupt", `${where}\u4E0D\u662F\u6BCF\u65E5\u4EFB\u52A1\uFF0C\u4E0D\u80FD\u5E26\u5FAA\u73AF`);
+      }
+      if (task.sequential !== void 0 && typeof task.sequential !== "boolean") {
+        throw new TaskError("corrupt", `${where}\u7684 sequential \u65E0\u6548`);
       }
       if (task.kind === "weekly") {
         if (!isDateKey(task.weekStart) || startOfWeek(task.weekStart) !== task.weekStart) {
@@ -17530,7 +17631,15 @@ function ensureStateShape(raw) {
       completedAt: task.completedAt ?? null,
       startTime: task.startTime ?? null,
       endTime: task.endTime ?? null,
-      seriesId: task.kind === "daily" ? task.seriesId ?? null : null
+      seriesId: task.kind === "daily" ? task.seriesId ?? null : null,
+      skipped: task.skipped ?? false,
+      skipKind: task.skipped ? task.skipKind ?? "dropped" : null,
+      skippedAt: task.skipped ? task.skippedAt ?? null : null,
+      ...task.kind === "daily" ? {
+        originalDate: task.originalDate ?? null,
+        deferredCount: task.deferredCount ?? 0,
+        order: task.order ?? null
+      } : { sequential: task.sequential ?? false }
     }))
   };
 }
@@ -17634,7 +17743,13 @@ function reconcileAutomatic(state, now, stamp, newId) {
         completedAt: null,
         createdAt: stamp,
         updatedAt: stamp,
-        seriesId: schedule.id
+        seriesId: schedule.id,
+        skipped: false,
+        skipKind: null,
+        skippedAt: null,
+        originalDate: null,
+        deferredCount: 0,
+        order: allocateOrder(state, parentId)
       };
       state.tasks.push(copy);
       if (parentId !== null) syncParent(state, parentId, stamp);
@@ -17645,11 +17760,28 @@ function reconcileAutomatic(state, now, stamp, newId) {
     }
     if (added) schedule.updatedAt = stamp;
   }
+  const missedParents = /* @__PURE__ */ new Set();
+  for (const task of state.tasks) {
+    if (task.kind !== "daily" || task.seriesId === null || task.done || task.skipped) continue;
+    if (task.date >= todayKey) continue;
+    markSkipped(task, "missed", stamp);
+    if (task.parentId !== null) missedParents.add(task.parentId);
+    changed = true;
+  }
+  for (const parentId of missedParents) syncParent(state, parentId, stamp);
   if (expired.size > 0) {
     state.recurrences = state.recurrences.filter((item) => !expired.has(item.id));
+    const expiredParents = /* @__PURE__ */ new Set();
     for (const task of state.tasks) {
-      if (task.seriesId !== null && expired.has(task.seriesId)) task.seriesId = null;
+      if (task.seriesId !== null && expired.has(task.seriesId)) {
+        if (task.kind === "daily" && !task.done && !task.skipped && task.date < todayKey) {
+          markSkipped(task, "missed", stamp);
+          if (task.parentId !== null) expiredParents.add(task.parentId);
+        }
+        task.seriesId = null;
+      }
     }
+    for (const parentId of expiredParents) syncParent(state, parentId, stamp);
     changed = true;
   }
   return changed;
@@ -17780,7 +17912,10 @@ var TaskService = class {
         completedAt: null,
         startTime: null,
         endTime: null,
-        seriesId: null
+        seriesId: null,
+        skipped: false,
+        skipKind: null,
+        skippedAt: null
       };
       let task;
       if (kind === "daily") {
@@ -17804,7 +17939,15 @@ var TaskService = class {
             throw new TaskError("invalid", "\u6BCF\u65E5\u4EFB\u52A1\u53EA\u80FD\u5173\u8054\u5230\u5468\u4EFB\u52A1\u6216\u6708\u4EFB\u52A1");
           }
         }
-        task = { ...base, date: date3, parentId, ...timeRange };
+        task = {
+          ...base,
+          date: date3,
+          parentId,
+          ...timeRange,
+          originalDate: null,
+          deferredCount: 0,
+          order: parent !== null && parent.sequential === true ? nextOrderFor(state, parentId) : null
+        };
         if (parent !== null && parent.done) {
           parent.done = false;
           parent.completedAt = null;
@@ -17828,7 +17971,7 @@ var TaskService = class {
             throw new TaskError("invalid", "\u5468\u76EE\u6807\u4E0E\u6708\u76EE\u6807\u7684\u65F6\u95F4\u8303\u56F4\u4E0D\u91CD\u53E0");
           }
         }
-        task = { ...base, weekStart, parentId };
+        task = { ...base, weekStart, parentId, sequential: cleanSequential(input.sequential) };
         if (parent !== null && parent.done) {
           parent.done = false;
           parent.completedAt = null;
@@ -17843,7 +17986,7 @@ var TaskService = class {
         }
         const month = input.month ?? this.todayKey().slice(0, 7);
         if (!isMonthKey(month)) throw new TaskError("invalid", "\u6708\u4EFB\u52A1\u7684\u6708\u4EFD\u5E94\u4E3A YYYY-MM");
-        task = { ...base, month };
+        task = { ...base, month, sequential: cleanSequential(input.sequential) };
       }
       if (state.tasks.some((item) => item.id === task.id)) {
         throw new TaskError("conflict", "\u65B0\u4EFB\u52A1 id \u4E0E\u5DF2\u6709\u4EFB\u52A1\u91CD\u590D\uFF0C\u8BF7\u91CD\u8BD5");
@@ -17864,13 +18007,23 @@ var TaskService = class {
       const task = state.tasks.find((item) => item.id === taskId);
       if (task === void 0) throw new TaskError("not-found", "\u627E\u4E0D\u5230\u8FD9\u6761\u4EFB\u52A1");
       const next = { ...patch };
+      let sequential;
+      if (Object.prototype.hasOwnProperty.call(next, "sequential")) {
+        if (task.kind === "daily") throw new TaskError("invalid", "\u53EA\u6709\u5468/\u6708\u76EE\u6807\u53EF\u4EE5\u8BBE\u7F6E\u987A\u5E8F\u6267\u884C");
+        sequential = cleanSequential(next.sequential);
+      }
       delete next.kind;
       delete next.date;
       delete next.weekStart;
       delete next.month;
       delete next.done;
+      delete next.sequential;
       if (next.title !== void 0) task.title = cleanTitle(next.title);
       if (next.note !== void 0) task.note = cleanNote(next.note);
+      if (sequential !== void 0 && task.sequential !== sequential) {
+        task.sequential = sequential;
+        if (sequential) assignSequentialOrders(state, task.id);
+      }
       if (Object.prototype.hasOwnProperty.call(next, "parentId")) {
         if (task.kind !== "weekly") throw new TaskError("invalid", "\u53EA\u6709\u5468\u76EE\u6807\u53EF\u4EE5\u8C03\u6574\u6240\u5C5E\u7684\u6708\u76EE\u6807");
         const parentId = typeof next.parentId === "string" && next.parentId.trim() !== "" ? next.parentId.trim() : null;
@@ -17951,11 +18104,126 @@ var TaskService = class {
     return this._transact((state, stamp) => {
       const task = state.tasks.find((item) => item.id === taskId);
       if (task === void 0) throw new TaskError("not-found", "\u627E\u4E0D\u5230\u8FD9\u6761\u4EFB\u52A1");
+      if (done && task.kind === "daily") {
+        const blocker = blockingStep(state, task);
+        if (blocker !== void 0) {
+          throw new TaskError("blocked", `\u8BF7\u5148\u5B8C\u6210\u4E0A\u4E00\u6B65\uFF1A${blocker.title}`);
+        }
+      }
       if (task.kind === "daily") {
         setTreeDone(state, task, done, stamp);
         if (task.parentId !== null) syncParent(state, task.parentId, stamp);
       } else {
         setTreeDone(state, task, done, stamp);
+        if (task.parentId !== null) syncParent(state, task.parentId, stamp);
+      }
+      return { task: clone2(task) };
+    });
+  }
+  /**
+   * Move a daily task to a new date. The first move remembers the original
+   * date; `shiftChain` also shifts the later steps of a sequential goal by
+   * the same number of days so the chain keeps its spacing.
+   */
+  async rescheduleTask(id, input = {}) {
+    const taskId = cleanId(id);
+    const date3 = input.date;
+    if (!isDateKey(date3)) throw new TaskError("invalid", "\u65B0\u7684\u65E5\u671F\u5E94\u4E3A YYYY-MM-DD");
+    const shiftChain = input.shiftChain === true;
+    return this._transact((state, stamp) => {
+      const task = state.tasks.find((item) => item.id === taskId);
+      if (task === void 0) throw new TaskError("not-found", "\u627E\u4E0D\u5230\u8FD9\u6761\u4EFB\u52A1");
+      if (task.kind !== "daily") throw new TaskError("invalid", "\u53EA\u6709\u6BCF\u65E5\u4EFB\u52A1\u53EF\u4EE5\u987A\u5EF6\u6216\u6539\u671F");
+      if (task.done) throw new TaskError("invalid", "\u5DF2\u5B8C\u6210\u7684\u4EFB\u52A1\u4E0D\u9700\u8981\u987A\u5EF6");
+      if (task.date === date3) throw new TaskError("invalid", "\u65B0\u7684\u65E5\u671F\u4E0E\u5F53\u524D\u65E5\u671F\u76F8\u540C");
+      const oldDate = task.date;
+      const deltaDays = dayDiff(oldDate, date3);
+      const previousParentId = task.parentId;
+      const previousParent = previousParentId === null ? void 0 : state.tasks.find((item) => item.id === previousParentId);
+      const previousOrder = task.order;
+      clearSkipped(task);
+      task.originalDate = task.originalDate ?? oldDate;
+      task.deferredCount = (task.deferredCount ?? 0) + 1;
+      task.date = date3;
+      task.parentId = resolveParentForDate(state, task, date3);
+      task.order = task.parentId === previousParentId ? previousOrder : allocateOrder(state, task.parentId);
+      task.updatedAt = stamp;
+      if (previousParentId !== null && previousParentId !== task.parentId) syncParent(state, previousParentId, stamp);
+      if (task.parentId !== null) syncParent(state, task.parentId, stamp);
+      const shifted = [];
+      if (shiftChain && previousParent !== void 0 && previousParent.kind !== "daily" && previousParent.sequential === true && previousParentId === task.parentId) {
+        const laterSteps = goalDailyChildren(state, previousParent.id).filter((item) => item.id !== task.id && !item.done && !item.skipped && chainCompare(task, item) < 0).sort(chainCompare);
+        for (const step of laterSteps) {
+          const stepParentId = step.parentId;
+          clearSkipped(step);
+          step.originalDate = step.originalDate ?? step.date;
+          step.date = addDays(step.date, deltaDays);
+          step.deferredCount = (step.deferredCount ?? 0) + 1;
+          step.parentId = resolveParentForDate(state, step, step.date);
+          if (step.parentId !== stepParentId) {
+            step.order = allocateOrder(state, step.parentId);
+            if (stepParentId !== null) syncParent(state, stepParentId, stamp);
+          }
+          step.updatedAt = stamp;
+          shifted.push(step.id);
+        }
+        if (task.parentId !== null) syncParent(state, task.parentId, stamp);
+      }
+      return { task: clone2(task), shifted, state };
+    });
+  }
+  /**
+   * Skip a daily task (dropped or missed) or an entire goal. Skipped items are
+   * kept for history but no longer count toward goal progress or overdue.
+   */
+  async skipTask(id) {
+    const taskId = cleanId(id);
+    return this._transact((state, stamp) => {
+      const task = state.tasks.find((item) => item.id === taskId);
+      if (task === void 0) throw new TaskError("not-found", "\u627E\u4E0D\u5230\u8FD9\u6761\u4EFB\u52A1");
+      if (task.done) throw new TaskError("invalid", "\u5DF2\u5B8C\u6210\u7684\u4EFB\u52A1\u4E0D\u80FD\u653E\u5F03");
+      const skippedIds = [];
+      if (task.kind === "daily") {
+        if (!task.skipped) {
+          markSkipped(task, "dropped", stamp);
+          skippedIds.push(task.id);
+        }
+        if (task.parentId !== null) syncParent(state, task.parentId, stamp);
+        return { task: clone2(task), skippedIds };
+      }
+      const stopIds = /* @__PURE__ */ new Set();
+      const pending = [task.id];
+      while (pending.length > 0) {
+        const parentId = pending.pop();
+        for (const child of state.tasks) {
+          if (child.parentId !== parentId) continue;
+          if (child.kind === "daily" && child.seriesId !== null) stopIds.add(child.seriesId);
+          if (!child.done && !child.skipped) {
+            markSkipped(child, "dropped", stamp);
+            skippedIds.push(child.id);
+          }
+          if (child.kind !== "daily") pending.push(child.id);
+        }
+      }
+      for (const seriesId of stopIds) stopSeries(state, seriesId);
+      if (!task.skipped) {
+        markSkipped(task, "dropped", stamp);
+        skippedIds.unshift(task.id);
+      }
+      if (task.parentId !== null) syncParent(state, task.parentId, stamp);
+      return { task: clone2(task), skippedIds };
+    });
+  }
+  /** Bring a skipped daily task back to the active list. */
+  async restoreTask(id) {
+    const taskId = cleanId(id);
+    return this._transact((state, stamp) => {
+      const task = state.tasks.find((item) => item.id === taskId);
+      if (task === void 0) throw new TaskError("not-found", "\u627E\u4E0D\u5230\u8FD9\u6761\u4EFB\u52A1");
+      if (task.kind !== "daily") throw new TaskError("invalid", "\u53EA\u6709\u6BCF\u65E5\u4EFB\u52A1\u53EF\u4EE5\u6062\u590D");
+      if (task.skipped) {
+        clearSkipped(task);
+        task.updatedAt = stamp;
         if (task.parentId !== null) syncParent(state, task.parentId, stamp);
       }
       return { task: clone2(task) };
@@ -17994,6 +18262,7 @@ function setTreeDone(state, task, done, stamp) {
       if (child.parentId === task.id) setTreeDone(state, child, done, stamp);
     }
   }
+  if (done) clearSkipped(task);
   if (task.done !== done) {
     task.done = done;
     task.completedAt = done ? stamp : null;
@@ -18001,7 +18270,7 @@ function setTreeDone(state, task, done, stamp) {
   }
 }
 function goalItems(state, goal) {
-  return state.tasks.filter((item) => item.parentId === goal.id && (goal.kind === "monthly" || item.kind === "daily"));
+  return state.tasks.filter((item) => item.parentId === goal.id && !item.skipped && (goal.kind === "monthly" || item.kind === "daily"));
 }
 function syncParent(state, parentId, stamp) {
   const parent = state.tasks.find((item) => item.id === parentId);
@@ -18037,7 +18306,14 @@ var TASK_OUTPUT = {
       type: "string",
       enum: ["none", "workdays", "daily", "long-workdays", "long-daily"]
     },
-    completedAt: { type: "string" }
+    completedAt: { type: "string" },
+    skipped: { type: "boolean" },
+    skipKind: { type: "string", enum: ["missed", "dropped"] },
+    blocked: { type: "boolean" },
+    order: { type: "number" },
+    originalDate: { type: "string" },
+    deferredCount: { type: "number" },
+    sequential: { type: "boolean" }
   },
   required: ["id", "kind", "title", "done"]
 };
@@ -18050,6 +18326,15 @@ function recurrenceModeOf(task, state) {
   const schedule = state.recurrences.find((item) => item.id === task.seriesId);
   return schedule === void 0 ? "none" : recurrenceKey(schedule);
 }
+function chainCompare2(a, b) {
+  return (a.order ?? 0) - (b.order ?? 0) || String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")) || String(a.id).localeCompare(String(b.id));
+}
+function blockingStep2(state, task) {
+  if (state === void 0 || state === null || task.kind !== "daily" || task.parentId === null || task.parentId === void 0 || task.done || task.skipped) return void 0;
+  const parent = state.tasks.find((item) => item.id === task.parentId);
+  if (parent === void 0 || parent.kind === "daily" || parent.sequential !== true || parent.skipped) return void 0;
+  return state.tasks.filter((item) => item.kind === "daily" && item.parentId === parent.id && item.id !== task.id && !item.done && !item.skipped && chainCompare2(item, task) < 0).sort(chainCompare2)[0];
+}
 function short(task, state) {
   const out = { id: task.id, kind: task.kind, title: task.title, done: task.done };
   if (task.kind === "daily") {
@@ -18060,10 +18345,31 @@ function short(task, state) {
       out.startTime = task.startTime;
       out.endTime = task.endTime;
     }
+    if (task.order !== null && task.order !== void 0) out.order = task.order;
+    if (task.originalDate) out.originalDate = task.originalDate;
+    if ((task.deferredCount ?? 0) > 0) out.deferredCount = task.deferredCount;
+    if (task.skipped) {
+      out.skipped = true;
+      out.skipKind = task.skipKind ?? "dropped";
+    } else if (blockingStep2(state, task) !== void 0) {
+      out.blocked = true;
+    }
   } else if (task.kind === "weekly") {
     out.weekStart = task.weekStart;
     if (task.parentId !== null) out.parentId = task.parentId;
-  } else out.month = task.month;
+    if (task.sequential === true) out.sequential = true;
+    if (task.skipped) {
+      out.skipped = true;
+      out.skipKind = task.skipKind ?? "dropped";
+    }
+  } else {
+    out.month = task.month;
+    if (task.sequential === true) out.sequential = true;
+    if (task.skipped) {
+      out.skipped = true;
+      out.skipKind = task.skipKind ?? "dropped";
+    }
+  }
   if (task.note) out.note = task.note;
   return out;
 }
@@ -18075,11 +18381,13 @@ function scheduleKey(task) {
 function createdAtKey(task) {
   return String(task.createdAt ?? "");
 }
-function childrenOf(state, parentId) {
-  return state.tasks.filter((task) => task.parentId === parentId).sort((a, b) => scheduleKey(a).localeCompare(scheduleKey(b)) || createdAtKey(a).localeCompare(createdAtKey(b)));
+function childrenOf(state, goal) {
+  const children = state.tasks.filter((task) => task.parentId === goal.id);
+  if (goal.sequential === true) return children.slice().sort(chainCompare2);
+  return children.sort((a, b) => scheduleKey(a).localeCompare(scheduleKey(b)) || createdAtKey(a).localeCompare(createdAtKey(b)));
 }
 function viewGoal(state, task) {
-  const children = childrenOf(state, task.id);
+  const children = childrenOf(state, task);
   const progress = goalProgress(state, task);
   return {
     ...short(task, state),
@@ -18096,11 +18404,11 @@ function viewGoal(state, task) {
 }
 function goalProgress(state, goal) {
   if (goal.kind === "daily") return { done: goal.done ? 1 : 0, total: 1 };
-  const directDaily = state.tasks.filter((item) => item.parentId === goal.id && item.kind === "daily");
+  const directDaily = state.tasks.filter((item) => item.parentId === goal.id && item.kind === "daily" && !item.skipped);
   let done = directDaily.filter((item) => item.done).length;
   let total = directDaily.length;
   if (goal.kind === "weekly") return { done, total };
-  for (const week of state.tasks.filter((item) => item.parentId === goal.id && item.kind === "weekly")) {
+  for (const week of state.tasks.filter((item) => item.parentId === goal.id && item.kind === "weekly" && !item.skipped)) {
     const sub = goalProgress(state, week);
     if (sub.total === 0) {
       total += 1;
@@ -18117,12 +18425,13 @@ function formatTaskList(label, tasks) {
   return [
     `${label}\uFF1A`,
     ...tasks.map((task) => {
-      const marker = task.done ? "[x]" : "[ ]";
+      const marker = task.skipped ? "[\u8DF3\u8FC7]" : task.blocked ? "[\u7B49\u5F85\u4E0A\u4E00\u6B65]" : task.done ? "[x]" : "[ ]";
       const progress = task.progress !== void 0 ? `\uFF08\u5B50\u4EFB\u52A1 ${task.progress.done}/${task.progress.total}\uFF09` : "";
       const parent = task.parentId ? `\uFF08\u7236\u4EFB\u52A1 ${task.parentId}\uFF09` : "";
+      const deferred = task.deferredCount > 0 ? `\uFF08\u5DF2\u987A\u5EF6 ${task.deferredCount} \u6B21${task.originalDate ? `\uFF0C\u539F\u5B9A ${task.originalDate}` : ""}\uFF09` : "";
       const time3 = task.startTime && task.endTime ? `  ${task.startTime}\u2013${task.endTime}` : "";
       const recurrence = task.recurrence === "workdays" ? "\uFF08\u5DE5\u4F5C\u65E5\u5FAA\u73AF\uFF09" : task.recurrence === "daily" ? "\uFF08\u6BCF\u65E5\u5FAA\u73AF\uFF09" : task.recurrence === "long-workdays" ? "\uFF08\u957F\u671F\u5DE5\u4F5C\u65E5\u5FAA\u73AF\uFF09" : task.recurrence === "long-daily" ? "\uFF08\u957F\u671F\u6BCF\u65E5\u5FAA\u73AF\uFF09" : "";
-      return `  ${marker} ${task.title}${time3}  [id: ${task.id}]${progress}${parent}${recurrence}`;
+      return `  ${marker} ${task.title}${time3}  [id: ${task.id}]${progress}${parent}${recurrence}${deferred}`;
     })
   ].join("\n");
 }
@@ -18138,13 +18447,16 @@ function formatOverview(value) {
     "",
     formatTaskList("\u672C\u6708\u6708\u4EFB\u52A1", value.monthly)
   ];
+  if (Array.isArray(value.overdue) && value.overdue.length > 0) {
+    lines.push("", formatTaskList("\u903E\u671F\u5F85\u5904\u7406\uFF08\u53EF\u987A\u5EF6\u3001\u6539\u671F\u6216\u653E\u5F03\uFF09", value.overdue));
+  }
   return lines.join("\n");
 }
 function createDailyTaskTools(service) {
   return [
     {
       name: "daily_tasks_list",
-      description: "\u67E5\u770B\u300C\u65E5\u5E38\u4EFB\u52A1\u300D\u4E2D\u67D0\u5929\u7684\u6BCF\u65E5\u4EFB\u52A1\uFF0C\u4EE5\u53CA\u5B83\u6240\u5C5E\u8FD9\u4E00\u5468\u548C\u8FD9\u4E00\u4E2A\u6708\u7684\u5468/\u6708\u76EE\u6807\u4E0E\u6BCF\u65E5\u5B50\u4EFB\u52A1\u8FDB\u5EA6\u3002\u9002\u5408\u7528\u6237\u95EE\u201C\u4ECA\u5929/\u672C\u5468/\u672C\u6708\u6709\u4EC0\u4E48\u4EFB\u52A1\u201D\u6216\u8981\u4F60\u63A5\u7740\u62C6\u89E3\u4EFB\u52A1\u65F6\u8C03\u7528\uFF1B\u8FD4\u56DE\u4EFB\u52A1 id\u3001\u6807\u9898\u3001\u65F6\u95F4\u6BB5\u3001\u5B8C\u6210\u72B6\u6001\u548C\u5FAA\u73AF\u65B9\u5F0F\uFF0C\u540E\u7EED\u7F16\u8F91\u3001\u5B8C\u6210\u6216\u5220\u9664\u65F6\u4F7F\u7528\u3002",
+      description: "\u67E5\u770B\u300C\u65E5\u5E38\u4EFB\u52A1\u300D\u4E2D\u67D0\u5929\u7684\u6BCF\u65E5\u4EFB\u52A1\uFF0C\u4EE5\u53CA\u5B83\u6240\u5C5E\u8FD9\u4E00\u5468\u548C\u8FD9\u4E00\u4E2A\u6708\u7684\u5468/\u6708\u76EE\u6807\u4E0E\u6BCF\u65E5\u5B50\u4EFB\u52A1\u8FDB\u5EA6\u3002\u9002\u5408\u7528\u6237\u95EE\u201C\u4ECA\u5929/\u672C\u5468/\u672C\u6708\u6709\u4EC0\u4E48\u4EFB\u52A1\u201D\u6216\u8981\u4F60\u63A5\u7740\u62C6\u89E3\u4EFB\u52A1\u65F6\u8C03\u7528\uFF1B\u8FD4\u56DE\u4EFB\u52A1 id\u3001\u6807\u9898\u3001\u65F6\u95F4\u6BB5\u3001\u5B8C\u6210\u72B6\u6001\u3001\u5FAA\u73AF\u65B9\u5F0F\u3001\u662F\u5426\u8DF3\u8FC7/\u6F0F\u505A\u3001\u662F\u5426\u5728\u987A\u5E8F\u94FE\u91CC\u7B49\u5F85\u4E0A\u4E00\u6B65\uFF0C\u4EE5\u53CA\u9700\u8981\u5904\u7406\u7684\u903E\u671F\u4EFB\u52A1 overdue\u3002\u903E\u671F\u7684\u4E00\u6B21\u6027\u4EFB\u52A1\u53EF\u7528 daily_tasks_reschedule \u987A\u5EF6/\u6539\u671F\uFF0C\u6216\u7528 daily_tasks_skip \u653E\u5F03\uFF1B\u987A\u5E8F\u5468\u76EE\u6807\u7684\u5B50\u4EFB\u52A1\u8981\u6309 order \u4F9D\u6B21\u5B8C\u6210\u3002",
       parameters: {
         type: "object",
         properties: {
@@ -18174,9 +18486,13 @@ function createDailyTaskTools(service) {
           const weekStart = startOfWeek(date3);
           const weekEnd = endOfWeek(date3);
           const month = monthOf(date3);
-          const daily = state.tasks.filter((task) => task.kind === "daily" && task.date === date3).sort((a, b) => Number(a.done) - Number(b.done) || createdAtKey(a).localeCompare(createdAtKey(b)));
+          const daily = state.tasks.filter((task) => task.kind === "daily" && task.date === date3).sort((a, b) => Number(a.done) - Number(b.done) || Number(Boolean(a.skipped)) - Number(Boolean(b.skipped)) || createdAtKey(a).localeCompare(createdAtKey(b)));
+          const overdue = state.tasks.filter((task) => task.kind === "daily" && task.date < date3 && !task.done && !task.skipped).filter((task) => blockingStep2(state, task) === void 0).sort((a, b) => String(a.date).localeCompare(String(b.date)) || createdAtKey(a).localeCompare(createdAtKey(b)));
           const weekly = state.tasks.filter((task) => task.kind === "weekly" && task.weekStart === weekStart).map((task) => viewGoal(state, task));
           const monthly = state.tasks.filter((task) => task.kind === "monthly" && task.month === month).map((task) => viewGoal(state, task));
+          const activeDaily = daily.filter((task) => !task.skipped);
+          const activeWeekly = weekly.filter((task) => !task.skipped);
+          const activeMonthly = monthly.filter((task) => !task.skipped);
           return {
             ok: true,
             date: date3,
@@ -18184,15 +18500,16 @@ function createDailyTaskTools(service) {
             weekEnd,
             month,
             daily: daily.map((task) => short(task, state)),
+            overdue: overdue.map((task) => short(task, state)),
             weekly,
             monthly,
             totals: {
-              daily: daily.length,
-              dailyDone: daily.filter((task) => task.done).length,
-              weekly: weekly.length,
-              weeklyDone: weekly.filter((task) => task.done).length,
-              monthly: monthly.length,
-              monthlyDone: monthly.filter((task) => task.done).length
+              daily: activeDaily.length,
+              dailyDone: activeDaily.filter((task) => task.done).length,
+              weekly: activeWeekly.length,
+              weeklyDone: activeWeekly.filter((task) => task.done).length,
+              monthly: activeMonthly.length,
+              monthlyDone: activeMonthly.filter((task) => task.done).length
             }
           };
         } catch (error2) {
@@ -18233,6 +18550,10 @@ function createDailyTaskTools(service) {
             type: "string",
             enum: ["none", "workdays", "daily", "long-workdays", "long-daily"],
             description: "\u4EC5 daily \u4F7F\u7528\uFF1Anone \u4E0D\u5FAA\u73AF\uFF08\u9ED8\u8BA4\uFF09\uFF1Bworkdays \u5DE5\u4F5C\u65E5\u5FAA\u73AF\u3001daily \u6BCF\u65E5\u5FAA\u73AF\uFF0C\u53EA\u5728\u8BBE\u7F6E\u5F53\u5468\u6709\u6548\u3001\u5468\u65E5 20:00 \u81EA\u52A8\u6E05\u9664\uFF08\u4EFB\u52A1\u987B\u5728\u672C\u5468\uFF09\uFF1Blong-workdays \u957F\u671F\u5DE5\u4F5C\u65E5\u5FAA\u73AF\u3001long-daily \u957F\u671F\u6BCF\u65E5\u5FAA\u73AF\uFF0C\u4E0D\u4F1A\u5230\u671F\uFF0C\u53EF\u4ECE\u4ECA\u5929\u6216\u4EE5\u540E\u7684\u65E5\u671F\u5F00\u59CB"
+          },
+          sequential: {
+            type: "boolean",
+            description: "\u4EC5 weekly / monthly \u4F7F\u7528\uFF1A\u662F\u5426\u6309\u987A\u5E8F\u6267\u884C\u5B50\u4EFB\u52A1\u3002\u5F00\u542F\u540E\u5B50\u4EFB\u52A1\u6309\u521B\u5EFA\u987A\u5E8F\u6392\u5217\uFF0C\u5FC5\u987B\u4F9D\u6B21\u5B8C\u6210\uFF1B\u5F53\u524D\u6B65\u9AA4\u903E\u671F\u65F6\u53EF\u4EE5\u53EA\u987A\u5EF6\u3001\u6574\u94FE\u987A\u5EF6\u6216\u8DF3\u8FC7\u8FD9\u4E00\u6B65\u3002"
           }
         },
         required: ["title"],
@@ -18275,8 +18596,10 @@ function createDailyTaskTools(service) {
           } else if (kind === "weekly") {
             input.weekStart = startOfWeek(date3);
             if (args.parentId) input.parentId = args.parentId;
+            if (args.sequential !== void 0) input.sequential = args.sequential;
           } else if (kind === "monthly") {
             input.month = monthOf(date3);
+            if (args.sequential !== void 0) input.sequential = args.sequential;
           }
           const result = await service.createTask(input);
           return { ok: true, task: short(result.task, result.state) };
@@ -18313,6 +18636,10 @@ function createDailyTaskTools(service) {
           },
           parentId: {
             description: "\u4EC5 weekly \u4F7F\u7528\uFF1A\u8981\u5F52\u5165\u7684\u6708\u76EE\u6807 id\uFF1B\u4F20 null \u6216\u7A7A\u5B57\u7B26\u4E32\u53D6\u6D88\u5F52\u5C5E\u3002\u5468\u76EE\u6807\u987B\u4E0E\u8BE5\u6708\u6709\u91CD\u53E0\u65E5\u671F"
+          },
+          sequential: {
+            type: "boolean",
+            description: "\u4EC5 weekly / monthly \u4F7F\u7528\uFF1A\u5F00\u542F\u6216\u5173\u95ED\u6309\u987A\u5E8F\u6267\u884C\u3002\u5F00\u542F\u65F6\u73B0\u6709\u5B50\u4EFB\u52A1\u4F1A\u6309\u65E5\u671F\u987A\u5E8F\u7F16\u53F7\u3002"
           }
         },
         required: ["id"],
@@ -18353,8 +18680,9 @@ function createDailyTaskTools(service) {
           }
           if (args.recurrence !== void 0) patch.recurrence = args.recurrence;
           if (Object.prototype.hasOwnProperty.call(args, "parentId")) patch.parentId = args.parentId;
+          if (args.sequential !== void 0) patch.sequential = args.sequential;
           if (Object.keys(patch).length === 0) {
-            throw new TaskError("invalid", "\u8BF7\u81F3\u5C11\u63D0\u4F9B title\u3001note\u3001startTime\u3001endTime\u3001clearTime\u3001recurrence \u6216 parentId \u4E2D\u7684\u4E00\u9879");
+            throw new TaskError("invalid", "\u8BF7\u81F3\u5C11\u63D0\u4F9B title\u3001note\u3001startTime\u3001endTime\u3001clearTime\u3001recurrence\u3001parentId \u6216 sequential \u4E2D\u7684\u4E00\u9879");
           }
           const result = await service.updateTask(args.id, patch);
           return { ok: true, task: short(result.task, result.state) };
@@ -18365,7 +18693,7 @@ function createDailyTaskTools(service) {
     },
     {
       name: "daily_tasks_complete",
-      description: "\u628A\u300C\u65E5\u5E38\u4EFB\u52A1\u300D\u91CC\u7684\u4EFB\u52A1\u6807\u8BB0\u4E3A\u5B8C\u6210\u6216\u91CD\u65B0\u6253\u5F00\u3002\u5B8C\u6210\u5468\u76EE\u6807\u4F1A\u540C\u65F6\u5B8C\u6210\u5B83\u7684\u6BCF\u65E5\u5B50\u4EFB\u52A1\uFF1B\u5B8C\u6210\u6708\u76EE\u6807\u4F1A\u540C\u65F6\u5B8C\u6210\u5B83\u4E0B\u9762\u7684\u5468\u76EE\u6807\u53CA\u5176\u5B50\u4EFB\u52A1\u3002\u5B8C\u6210\u6700\u540E\u4E00\u4E2A\u5B50\u9879\u4E5F\u4F1A\u628A\u7236\u76EE\u6807\u81EA\u52A8\u6807\u4E3A\u5B8C\u6210\uFF0C\u5468\u76EE\u6807\u5B8C\u6210\u6216\u91CD\u65B0\u6253\u5F00\u65F6\u4F1A\u81EA\u52A8\u5E26\u52A8\u6240\u5C5E\u6708\u76EE\u6807\u7684\u72B6\u6001\u3002",
+      description: "\u628A\u300C\u65E5\u5E38\u4EFB\u52A1\u300D\u91CC\u7684\u4EFB\u52A1\u6807\u8BB0\u4E3A\u5B8C\u6210\u6216\u91CD\u65B0\u6253\u5F00\u3002\u5B8C\u6210\u5468\u76EE\u6807\u4F1A\u540C\u65F6\u5B8C\u6210\u5B83\u7684\u6BCF\u65E5\u5B50\u4EFB\u52A1\uFF1B\u5B8C\u6210\u6708\u76EE\u6807\u4F1A\u540C\u65F6\u5B8C\u6210\u5B83\u4E0B\u9762\u7684\u5468\u76EE\u6807\u53CA\u5176\u5B50\u4EFB\u52A1\u3002\u5B8C\u6210\u6700\u540E\u4E00\u4E2A\u5B50\u9879\u4E5F\u4F1A\u628A\u7236\u76EE\u6807\u81EA\u52A8\u6807\u4E3A\u5B8C\u6210\uFF0C\u5468\u76EE\u6807\u5B8C\u6210\u6216\u91CD\u65B0\u6253\u5F00\u65F6\u4F1A\u81EA\u52A8\u5E26\u52A8\u6240\u5C5E\u6708\u76EE\u6807\u7684\u72B6\u6001\u3002\u987A\u5E8F\u76EE\u6807\u91CC\u7B49\u5F85\u4E0A\u4E00\u6B65\u7684\u5B50\u4EFB\u52A1\u4E0D\u80FD\u63D0\u524D\u5B8C\u6210\uFF08\u4F1A\u8FD4\u56DE\u9519\u8BEF\uFF09\uFF1B\u5B8C\u6210\u903E\u671F\u4EFB\u52A1\u4F1A\u540C\u65F6\u628A\u5B83\u6062\u590D\u4E3A\u5DF2\u5B8C\u6210\u3002",
       parameters: {
         type: "object",
         properties: {
@@ -18393,6 +18721,135 @@ function createDailyTaskTools(service) {
       async execute(args = {}) {
         try {
           const result = await service.setDone(args.id, args.done ?? true);
+          return { ok: true, task: short(result.task, result.state) };
+        } catch (error2) {
+          return fail(error2);
+        }
+      }
+    },
+    {
+      name: "daily_tasks_reschedule",
+      description: "\u987A\u5EF6\u6216\u6539\u671F\u4E00\u6761\u6BCF\u65E5\u4EFB\u52A1\u5230\u65B0\u7684\u65E5\u671F\u3002\u4F1A\u8BB0\u5F55\u539F\u5B9A\u65E5\u671F\uFF08originalDate\uFF09\u548C\u987A\u5EF6\u6B21\u6570\uFF08deferredCount\uFF09\u3002\u5982\u679C\u4EFB\u52A1\u5C5E\u4E8E\u987A\u5E8F\u5468\u76EE\u6807\u7684\u94FE\u6761\uFF0C\u4F20 shiftChain: true \u53EF\u4EE5\u628A\u8FD9\u4E00\u6B65\u548C\u540E\u9762\u7684\u672A\u5B8C\u6210\u6B65\u9AA4\u6574\u4F53\u5E73\u79FB\u76F8\u540C\u5929\u6570\uFF1B\u987A\u5EF6\u5230\u672C\u5468\u4EE5\u5916\u65F6\u4F1A\u81EA\u52A8\u8131\u79BB\u539F\u5468\u76EE\u6807\uFF0C\u6539\u6302\u5230\u8986\u76D6\u65B0\u65E5\u671F\u7684\u5468/\u6708\u76EE\u6807\uFF08\u6CA1\u6709\u5408\u9002\u76EE\u6807\u5C31\u53D8\u6210\u72EC\u7ACB\u4EFB\u52A1\uFF09\u3002\u7528\u4E8E\u903E\u671F\u7684\u4E00\u6B21\u6027\u4EFB\u52A1\u3001\u9700\u8981\u8865\u505A\u7684\u4EFB\u52A1\uFF0C\u6216\u8981\u8C03\u6574\u67D0\u4E00\u6B65\u7684\u65E5\u671F\u3002",
+      parameters: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "\u8981\u987A\u5EF6\u7684\u6BCF\u65E5\u4EFB\u52A1 id" },
+          date: { type: "string", description: "\u65B0\u7684\u65E5\u671F YYYY-MM-DD" },
+          shiftChain: {
+            type: "boolean",
+            description: "\u4EC5\u987A\u5E8F\u76EE\u6807\u91CC\u7684\u5B50\u4EFB\u52A1\uFF1Atrue \u65F6\u540C\u6B65\u987A\u5EF6\u540E\u9762\u6240\u6709\u672A\u5B8C\u6210\u6B65\u9AA4\uFF0C\u4FDD\u6301\u539F\u6709\u95F4\u9694"
+          }
+        },
+        required: ["id", "date"],
+        additionalProperties: false
+      },
+      timeoutMs: 5e3,
+      isConcurrencySafe: () => false,
+      output: {
+        schema: {
+          type: "object",
+          properties: {
+            ok: { type: "boolean" },
+            task: TASK_OUTPUT,
+            shifted: { type: "array", items: TASK_OUTPUT },
+            error: { type: "string" }
+          },
+          required: ["ok"],
+          additionalProperties: false
+        },
+        render: (_args, value) => {
+          if (value.ok !== true) return text(`\u6CA1\u6709\u987A\u5EF6\u6210\u529F\uFF1A${value.error ?? "\u672A\u77E5\u539F\u56E0"}`);
+          const task = value.task;
+          const defer = task.deferredCount > 0 ? `\uFF08\u5DF2\u987A\u5EF6 ${task.deferredCount} \u6B21${task.originalDate ? `\uFF0C\u539F\u5B9A ${task.originalDate}` : ""}\uFF09` : "";
+          const shifted = Array.isArray(value.shifted) && value.shifted.length > 0 ? `\uFF0C\u5E76\u540C\u6B65\u987A\u5EF6\u540E\u7EED ${value.shifted.length} \u6B65` : "";
+          return text(`\u5DF2\u987A\u5EF6\uFF1A${task.title} \u2192 ${task.date}${defer}${shifted}\uFF08id: ${task.id}\uFF09`);
+        }
+      },
+      async execute(args = {}) {
+        try {
+          const result = await service.rescheduleTask(args.id, {
+            date: args.date,
+            shiftChain: args.shiftChain
+          });
+          return {
+            ok: true,
+            task: short(result.task, result.state),
+            shifted: (result.shifted ?? []).map((shiftedId) => result.state.tasks.find((item) => item.id === shiftedId)).filter((item) => item !== void 0).map((item) => short(item, result.state))
+          };
+        } catch (error2) {
+          return fail(error2);
+        }
+      }
+    },
+    {
+      name: "daily_tasks_skip",
+      description: "\u8DF3\u8FC7\u6216\u653E\u5F03\u4E00\u6761\u6BCF\u65E5\u4EFB\u52A1\uFF0C\u6216\u653E\u5F03\u4E00\u4E2A\u5468/\u6708\u76EE\u6807\u3002\u8DF3\u8FC7\u7684\u4EFB\u52A1\u4FDD\u7559\u8BB0\u5F55\u4F46\u4E0D\u518D\u8BA1\u5165\u76EE\u6807\u8FDB\u5EA6\u548C\u903E\u671F\uFF1B\u653E\u5F03\u76EE\u6807\u4F1A\u540C\u65F6\u8DF3\u8FC7\u5B83\u672A\u5B8C\u6210\u7684\u5B50\u4EFB\u52A1\u5E76\u505C\u6B62\u5B83\u4EEC\u7684\u5FAA\u73AF\u3002\u9002\u5408\u786E\u5B9A\u505A\u4E0D\u4E86\u7684\u903E\u671F\u4EFB\u52A1\uFF0C\u6216\u51B3\u5B9A\u4E0D\u518D\u5B8C\u6210\u7684\u76EE\u6807\u3002",
+      parameters: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "\u8981\u8DF3\u8FC7/\u653E\u5F03\u7684\u4EFB\u52A1\u6216\u76EE\u6807 id" }
+        },
+        required: ["id"],
+        additionalProperties: false
+      },
+      timeoutMs: 5e3,
+      isConcurrencySafe: () => false,
+      output: {
+        schema: {
+          type: "object",
+          properties: {
+            ok: { type: "boolean" },
+            task: TASK_OUTPUT,
+            skippedIds: { type: "array", items: { type: "string" } },
+            error: { type: "string" }
+          },
+          required: ["ok"],
+          additionalProperties: false
+        },
+        render: (_args, value) => {
+          if (value.ok !== true) return text(`\u6CA1\u6709\u8DF3\u8FC7\u6210\u529F\uFF1A${value.error ?? "\u672A\u77E5\u539F\u56E0"}`);
+          const count = Array.isArray(value.skippedIds) ? value.skippedIds.length : 1;
+          return text(`\u5DF2\u8DF3\u8FC7\uFF1A${value.task.title}\uFF08\u5171 ${count} \u9879\uFF0Cid: ${value.task.id}\uFF09`);
+        }
+      },
+      async execute(args = {}) {
+        try {
+          const result = await service.skipTask(args.id);
+          return { ok: true, task: short(result.task, result.state), skippedIds: result.skippedIds ?? [] };
+        } catch (error2) {
+          return fail(error2);
+        }
+      }
+    },
+    {
+      name: "daily_tasks_restore",
+      description: "\u6062\u590D\u4E00\u6761\u4E4B\u524D\u88AB\u8DF3\u8FC7/\u6F0F\u505A\u7684\u6BCF\u65E5\u4EFB\u52A1\uFF0C\u8BA9\u5B83\u91CD\u65B0\u56DE\u5230\u5F85\u529E\u5E76\u8BA1\u5165\u76EE\u6807\u8FDB\u5EA6\u3002",
+      parameters: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "\u8981\u6062\u590D\u7684\u6BCF\u65E5\u4EFB\u52A1 id" }
+        },
+        required: ["id"],
+        additionalProperties: false
+      },
+      timeoutMs: 5e3,
+      isConcurrencySafe: () => false,
+      output: {
+        schema: {
+          type: "object",
+          properties: {
+            ok: { type: "boolean" },
+            task: TASK_OUTPUT,
+            error: { type: "string" }
+          },
+          required: ["ok"],
+          additionalProperties: false
+        },
+        render: (_args, value) => value.ok !== true ? text(`\u6CA1\u6709\u6062\u590D\u6210\u529F\uFF1A${value.error ?? "\u672A\u77E5\u539F\u56E0"}`) : text(`\u5DF2\u6062\u590D\uFF1A${value.task.title}\uFF08id: ${value.task.id}\uFF09`)
+      },
+      async execute(args = {}) {
+        try {
+          const result = await service.restoreTask(args.id);
           return { ok: true, task: short(result.task, result.state) };
         } catch (error2) {
           return fail(error2);
@@ -18445,6 +18902,9 @@ var TOOL_TITLES = {
   daily_tasks_create: "\u65B0\u5EFA\u65E5\u5E38\u4EFB\u52A1",
   daily_tasks_update: "\u66F4\u65B0\u65E5\u5E38\u4EFB\u52A1",
   daily_tasks_complete: "\u5B8C\u6210\u65E5\u5E38\u4EFB\u52A1",
+  daily_tasks_reschedule: "\u987A\u5EF6\u65E5\u5E38\u4EFB\u52A1",
+  daily_tasks_skip: "\u8DF3\u8FC7\u6216\u653E\u5F03\u65E5\u5E38\u4EFB\u52A1",
+  daily_tasks_restore: "\u6062\u590D\u65E5\u5E38\u4EFB\u52A1",
   daily_tasks_delete: "\u5220\u9664\u65E5\u5E38\u4EFB\u52A1"
 };
 var TOOL_ANNOTATIONS = {
@@ -18452,6 +18912,9 @@ var TOOL_ANNOTATIONS = {
   daily_tasks_create: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   daily_tasks_update: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   daily_tasks_complete: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  daily_tasks_reschedule: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  daily_tasks_skip: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  daily_tasks_restore: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   daily_tasks_delete: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   daily_tasks_open: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   daily_tasks_ui_state: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -18616,15 +19079,20 @@ function createToolDefinitions(service, options) {
     {
       name: "daily_tasks_ui_action",
       title: "\u6267\u884C\u65E5\u5E38\u4EFB\u52A1\u754C\u9762\u64CD\u4F5C",
-      description: "\u4F9B\u65E5\u5E38\u4EFB\u52A1\u56FE\u5F62\u754C\u9762\u6267\u884C\u521B\u5EFA\u3001\u66F4\u65B0\u3001\u5B8C\u6210\u3001\u5220\u9664\u548C\u53EF\u7528\u65F6\u6BB5\u64CD\u4F5C\u3002",
+      description: "\u4F9B\u65E5\u5E38\u4EFB\u52A1\u56FE\u5F62\u754C\u9762\u6267\u884C\u521B\u5EFA\u3001\u66F4\u65B0\u3001\u5B8C\u6210\u3001\u987A\u5EF6/\u6539\u671F\u3001\u8DF3\u8FC7\u3001\u6062\u590D\u3001\u5220\u9664\u548C\u53EF\u7528\u65F6\u6BB5\u64CD\u4F5C\u3002",
       inputSchema: {
         type: "object",
         properties: {
-          action: { type: "string", enum: ["create", "update", "setDone", "delete", "setCapacity"] },
+          action: {
+            type: "string",
+            enum: ["create", "update", "setDone", "reschedule", "skip", "restore", "delete", "setCapacity"]
+          },
           id: { type: "string" },
           task: { type: "object", additionalProperties: true },
           patch: { type: "object", additionalProperties: true },
           done: { type: "boolean" },
+          date: { type: "string", description: "\u987A\u5EF6/\u6539\u671F\u7684\u65B0\u65E5\u671F YYYY-MM-DD" },
+          shiftChain: { type: "boolean", description: "\u987A\u5E8F\u5468\u76EE\u6807\u7684\u5B50\u4EFB\u52A1\uFF1A\u662F\u5426\u6574\u94FE\u987A\u5EF6" },
           capacity: CAPACITY_SCHEMA
         },
         required: ["action"],
@@ -18666,6 +19134,12 @@ async function handleUiAction(service, args) {
     result = await service.updateTask(args.id, args.patch ?? {});
   } else if (args.action === "setDone") {
     result = await service.setDone(args.id, args.done);
+  } else if (args.action === "reschedule") {
+    result = await service.rescheduleTask(args.id, { date: args.date, shiftChain: args.shiftChain });
+  } else if (args.action === "skip") {
+    result = await service.skipTask(args.id);
+  } else if (args.action === "restore") {
+    result = await service.restoreTask(args.id);
   } else if (args.action === "delete") {
     result = await service.deleteTask(args.id);
   } else if (args.action === "setCapacity") {

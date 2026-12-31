@@ -24,6 +24,9 @@ const TOOL_TITLES = {
   daily_tasks_create: '新建日常任务',
   daily_tasks_update: '更新日常任务',
   daily_tasks_complete: '完成日常任务',
+  daily_tasks_reschedule: '顺延日常任务',
+  daily_tasks_skip: '跳过或放弃日常任务',
+  daily_tasks_restore: '恢复日常任务',
   daily_tasks_delete: '删除日常任务',
 }
 
@@ -32,6 +35,9 @@ const TOOL_ANNOTATIONS = {
   daily_tasks_create: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   daily_tasks_update: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   daily_tasks_complete: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  daily_tasks_reschedule: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  daily_tasks_skip: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  daily_tasks_restore: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   daily_tasks_delete: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   daily_tasks_open: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   daily_tasks_ui_state: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -216,15 +222,20 @@ function createToolDefinitions(service, options) {
     {
       name: 'daily_tasks_ui_action',
       title: '执行日常任务界面操作',
-      description: '供日常任务图形界面执行创建、更新、完成、删除和可用时段操作。',
+      description: '供日常任务图形界面执行创建、更新、完成、顺延/改期、跳过、恢复、删除和可用时段操作。',
       inputSchema: {
         type: 'object',
         properties: {
-          action: { type: 'string', enum: ['create', 'update', 'setDone', 'delete', 'setCapacity'] },
+          action: {
+            type: 'string',
+            enum: ['create', 'update', 'setDone', 'reschedule', 'skip', 'restore', 'delete', 'setCapacity'],
+          },
           id: { type: 'string' },
           task: { type: 'object', additionalProperties: true },
           patch: { type: 'object', additionalProperties: true },
           done: { type: 'boolean' },
+          date: { type: 'string', description: '顺延/改期的新日期 YYYY-MM-DD' },
+          shiftChain: { type: 'boolean', description: '顺序周目标的子任务：是否整链顺延' },
           capacity: CAPACITY_SCHEMA,
         },
         required: ['action'],
@@ -268,6 +279,12 @@ async function handleUiAction(service, args) {
     result = await service.updateTask(args.id, args.patch ?? {})
   } else if (args.action === 'setDone') {
     result = await service.setDone(args.id, args.done)
+  } else if (args.action === 'reschedule') {
+    result = await service.rescheduleTask(args.id, { date: args.date, shiftChain: args.shiftChain })
+  } else if (args.action === 'skip') {
+    result = await service.skipTask(args.id)
+  } else if (args.action === 'restore') {
+    result = await service.restoreTask(args.id)
   } else if (args.action === 'delete') {
     result = await service.deleteTask(args.id)
   } else if (args.action === 'setCapacity') {

@@ -107,6 +107,9 @@ test('Codex server registers model tools, UI tools, and the global entrypoint', 
     'daily_tasks_create',
     'daily_tasks_update',
     'daily_tasks_complete',
+    'daily_tasks_reschedule',
+    'daily_tasks_skip',
+    'daily_tasks_restore',
     'daily_tasks_delete',
     'daily_tasks_open',
     'daily_tasks_ui_state',
@@ -144,6 +147,22 @@ test('Codex server registers model tools, UI tools, and the global entrypoint', 
   })
   assert.equal(capacity.structuredContent.ok, true)
   assert.deepEqual(capacity.structuredContent.capacity.workday, [{ start: '09:00', end: '12:00' }])
+
+  const rescheduled = await callTool('daily_tasks_ui_action', {
+    action: 'reschedule',
+    id,
+    date: '2026-12-25',
+  })
+  assert.equal(rescheduled.structuredContent.ok, true)
+  assert.equal(rescheduled.structuredContent.task.date, '2026-12-25')
+
+  const skipped = await callTool('daily_tasks_ui_action', { action: 'skip', id })
+  assert.equal(skipped.structuredContent.ok, true)
+  assert.equal(skipped.structuredContent.task.skipped, true)
+
+  const restored = await callTool('daily_tasks_ui_action', { action: 'restore', id })
+  assert.equal(restored.structuredContent.ok, true)
+  assert.equal(restored.structuredContent.task.skipped, false)
 
   const completed = await callTool('daily_tasks_ui_action', { action: 'setDone', id, done: true })
   assert.equal(completed.structuredContent.task.done, true)

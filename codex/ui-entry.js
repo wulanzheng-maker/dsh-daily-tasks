@@ -123,7 +123,7 @@ function buildAgentPrompt(state, today) {
   const lines = []
   const date = today || localTodayKey()
   lines.push('我在 Codex 中使用「日常任务」。请先调用 daily_tasks_list 查看完整数据，再结合下面的快照帮我整理优先级和下一步安排。')
-  lines.push('如果需要新增、拆解或调整任务，请直接调用 daily_tasks_* 工具完成，并在结束后简要告诉我改了什么。')
+  lines.push('如果需要新增、拆解或调整任务，请直接调用 daily_tasks_* 工具完成（顺延/改期用 daily_tasks_reschedule，跳过或放弃用 daily_tasks_skip，恢复用 daily_tasks_restore），并在结束后简要告诉我改了什么。')
   lines.push('')
   lines.push(`今天：${date}`)
   if (state && Array.isArray(state.tasks)) {
@@ -136,6 +136,12 @@ function buildAgentPrompt(state, today) {
     const monthly = state.tasks
       .filter((task) => task.kind === 'monthly' && !task.done)
       .slice(0, 8)
+    const overdue = state.tasks
+      .filter((task) => task.kind === 'daily' && task.date < date && !task.done && !task.skipped)
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .slice(0, 10)
+    lines.push(`逾期待处理：${overdue.length === 0 ? '无' : overdue.map((task) =>
+      `${summarizeTask(task)}（原定 ${task.date}${task.deferredCount > 0 ? `，已顺延 ${task.deferredCount} 次` : ''}）`).join('；')}`)
     lines.push(`今日任务：${daily.length === 0 ? '无' : daily.map(summarizeTask).join('；')}`)
     lines.push(`未完成周目标：${weekly.length === 0 ? '无' : weekly.map(summarizeTask).join('；')}`)
     lines.push(`未完成月目标：${monthly.length === 0 ? '无' : monthly.map(summarizeTask).join('；')}`)
